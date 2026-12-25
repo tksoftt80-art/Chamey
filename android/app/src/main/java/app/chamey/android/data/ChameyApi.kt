@@ -224,6 +224,7 @@ class ChameyApi(
                 maintenance = flags.optBoolean("maintenance", false),
                 accountsEnabled = flags.optBoolean("accounts", false),
                 feedEnabled = flags.optBoolean("feed", false),
+                uploadEnabled = flags.optBoolean("upload", false),
                 termsVersion = legal?.optString("termsVersion").orEmpty().ifBlank { "2026-12-01" },
                 privacyVersion = legal?.optString("privacyVersion").orEmpty().ifBlank { "2026-12-01" },
                 minAppAge = auth?.optInt("minAppAge", 16) ?: 16,

@@ -34,6 +34,7 @@ class RemoteConfigParseTest {
         assertEquals(listOf("en", "ro"), config.locales)
         assertFalse(config.accountsEnabled)
         assertFalse(config.feedEnabled)
+        assertFalse(config.uploadEnabled)
         assertFalse(config.maintenance)
     }
 

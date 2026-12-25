@@ -8,6 +8,7 @@ data class RemoteConfig(
     val maintenance: Boolean,
     val accountsEnabled: Boolean,
     val feedEnabled: Boolean,
+    val uploadEnabled: Boolean,
     val termsVersion: String,
     val privacyVersion: String,
     val minAppAge: Int,

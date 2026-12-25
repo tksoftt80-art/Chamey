@@ -22,6 +22,7 @@ import {
   budgetAlertEmail,
   budgetThresholds,
 } from "./stage1-config.js";
+import { addMediaPlane } from "./media-plane.js";
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -338,7 +339,7 @@ export class ChameyTestStack extends cdk.Stack {
       },
       defaultCorsPreflightOptions: {
         allowOrigins: apigateway.Cors.ALL_ORIGINS,
-        allowMethods: ["GET", "POST", "OPTIONS"],
+        allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allowHeaders: [
           "Authorization",
           "Content-Type",
@@ -346,6 +347,7 @@ export class ChameyTestStack extends cdk.Stack {
           "Accept-Language",
           "X-App-Version",
           "X-Device-Id",
+          "Idempotency-Key",
         ],
       },
       cloudWatchRole: true,
@@ -386,8 +388,8 @@ export class ChameyTestStack extends cdk.Stack {
     const migration = new cdk.CustomResource(this, "Stage2Schema", {
       serviceToken: migrateProvider.serviceToken,
       properties: {
-        migrationId: "002_stage2_identity",
-        deployedAt: "stage2",
+        migrationId: "003_stage3_media",
+        deployedAt: "stage3",
       },
     });
     migration.node.addDependency(aurora);
@@ -442,6 +444,20 @@ export class ChameyTestStack extends cdk.Stack {
         ],
       ],
     });
+
+    const media = addMediaPlane(this, {
+      vpc,
+      lambdaSg,
+      endpointSg,
+      dataKey,
+      dbEnv,
+      api,
+      authorizer,
+    });
+    aurora.secret?.grantRead(media.mediaFn);
+    aurora.secret?.grantRead(media.workerFn);
+    dataKey.grantDecrypt(media.mediaFn);
+    dataKey.grantDecrypt(media.workerFn);
 
     this.createBudgets();
 
