@@ -118,6 +118,8 @@ flowchart TB
 | S3 | originale, renditions, coperți, export GDPR, replay LIVE |
 | MediaConvert | HLS + DASH ABR + thumbnail/preview + watermark download + extracție audio |
 | Audio worker | Lambda/Fargate: AAC preview, waveform JSON, fingerprint job |
+| Amazon Transcribe | Subtitrări vii EN+RO din Etapa 5; traducere și LIVE captions în Etapa 16 |
+| S3 lifecycle | Ziua: expirare obiecte la 24 h + Amintiri dacă sunt salvate |
 | Fingerprint vendor | copyright screening (ACRCloud propus; vendorul exact rămâne de confirmat operațional) |
 | Stripe Connect | connected accounts + payout |
 | Sumsub | KYC, liveness, screening OFAC/UE/ONU/UK |
@@ -190,6 +192,7 @@ Pași:
 9. Coperta trece prin Rekognition Image.
 10. CloudFront global servește renditions și preview audio, nu originalele video.
 11. Notificare creator: procesat / respins / în review / copyright.
+12. Transcribe pornește pe pista audio; cue-urile se salvează în `caption_tracks`. Creatorul le poate edita. Eșecul Transcribe nu blochează publicarea; clipul iese fără subtitrări, cu retry.
 
 ### 4.2 Feed și redare
 
@@ -402,12 +405,13 @@ Cifrele sunt **ordine de mărime**, rotunjite. Scope-ul v1 include LIVE, portofe
 | MediaConvert | 90–140 | HLS + DASH |
 | Rekognition | 150–220 | durată medie mai mare |
 | Audio extract + fingerprint | 20–60 | preview/waveform + copyright vendor, parțial în afara AWS |
+| Transcribe subtitrări | 30–80 | ~0.024 USD/min batch, ordin de mărime; EN+RO |
 | IVS | 120–200 | LIVE în v1 |
 | OpenSearch | 30–70 | |
 | SQS/SNS/EventBridge/SES | 5–15 | |
 | WAF + CloudWatch + KMS + Backup + Budgets | 25–55 | |
 | Step Functions | 1–5 | |
-| **Total MVP** | **~750–1.350** | v1 complet + audio/copyright, trafic mic |
+| **Total MVP** | **~800–1.450** | v1 + audio + subtitrări, trafic mic |
 
 ### 8.2 10.000 MAU
 
@@ -423,11 +427,12 @@ Cifrele sunt **ordine de mărime**, rotunjite. Scope-ul v1 include LIVE, portofe
 | MediaConvert | 900–1.400 | |
 | Rekognition | 1.500–2.100 | |
 | Audio extract + fingerprint | 150–400 | |
+| Transcribe subtitrări | 300–700 | |
 | IVS | 1.600–2.100 | |
 | OpenSearch | 120–220 | |
 | Cozi / email / push | 20–40 | |
 | WAF / logs / KMS / Backup / GuardDuty / Budgets | 80–160 | |
-| **Total 10k MAU** | **~7.800–11.200** | CDN + LIVE + moderare + audio |
+| **Total 10k MAU** | **~8.200–12.000** | CDN + LIVE + moderare + audio + Transcribe |
 
 ### 8.3 100.000 MAU
 
@@ -443,11 +448,13 @@ Cifrele sunt **ordine de mărime**, rotunjite. Scope-ul v1 include LIVE, portofe
 | MediaConvert | 9.000–14.000 | |
 | Rekognition | 16.000–22.000 | |
 | Audio extract + fingerprint | 1.500–4.000 | |
+| Transcribe subtitrări | 3.000–7.000 | |
+| Post-lansare Ziua/Cadre/Raft/Semnal | separat | nu e în totalul v1; storage + CDN + ads infra se estimează la etapa lor |
 | IVS | 15.000–19.000 | |
 | OpenSearch | 400–800 | |
 | Cozi / email / push | 80–150 | |
 | WAF / logs / KMS / Backup / GuardDuty / Budgets | 300–600 | |
-| **Total 100k MAU** | **~71.000–104.000** | sensibil la minute vizionate, importuri lungi, LIVE și fingerprint |
+| **Total 100k MAU** | **~75.000–112.000** | v1 inclusiv Transcribe; modulele post-lansare nu sunt incluse |
 
 ### 8.4 Ce mișcă factura cel mai mult
 

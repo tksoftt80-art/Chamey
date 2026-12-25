@@ -70,7 +70,7 @@ Nu blochează Etapa 1 tehnică. Blochează lansarea publică.
 ### Nuanțe rămase
 
 - Q-PROD-04 follow hashtag — nu în v1
-- Q-PROD-05 duet — flag fără UI v1
+- Q-PROD-05 Oglindă/Citat — specificate; UI în Etapa 14, nu în v1
 - Q-PROD-06 drafturi cloud — local v1
 - Q-PROD-07 temă — dark implicit
 - Q-PROD-09 cont business — nu în v1
@@ -82,7 +82,7 @@ Nu blochează Etapa 1 tehnică. Blochează lansarea publică.
 - Q-LEG-04 retenție
 - Q-LEG-05 temeiuri
 - Q-LEG-07 DSA
-- Q-TECH-06 subtitrări automate — fără Transcribe v1
+- Q-TECH-06 Subtitrări vii — Transcribe EN+RO în Etapa 5 / v1; traducerea în Etapa 16
 - Q-TECH-07 căutare
 - Q-TECH-08 ranking euristic
 - Q-TECH-12 RPO/RTO

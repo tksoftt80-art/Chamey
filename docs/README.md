@@ -10,7 +10,8 @@ Acest folder conține specificația de produs și tehnică pentru **Chamey**, ap
 4. Folosește specificația pe ecrane și setările ca bază pentru UX.
 5. Folosește schema bazei de date, API-ul și arhitectura AWS ca bază pentru backend.
 6. Urmează [planul pe etape](./07-roadmap.md) pentru ordine, dependențe și criterii de acceptanță.
-7. Etapa 1 începe numai după ce proprietarul scrie explicit **„Aprobat”**.
+7. Citește [matricea de paritate](./10-tiktok-parity-matrix.md) pentru ce e inclus, ce s-a adăugat și ce nu poate fi egalat la lansare.
+8. Etapa 1 începe numai după ce proprietarul scrie explicit **„Aprobat”**.
 
 ## Index
 
@@ -25,6 +26,7 @@ Acest folder conține specificația de produs și tehnică pentru **Chamey**, ap
 | [07-roadmap.md](./07-roadmap.md) | Plan pe etape, dependențe, livrabile și criterii de acceptanță |
 | [08-open-questions.md](./08-open-questions.md) | Decizii confirmate și întrebări rămase deschise |
 | [09-country-compliance.md](./09-country-compliance.md) | Vârstă, privacy, taxe, KYC, AML, sancțiuni și payout pe țară |
+| [10-tiktok-parity-matrix.md](./10-tiktok-parity-matrix.md) | Paritate cu funcțiile publice TikTok, nume Chamey, etape, limite de lansare |
 
 ## Viziune produs
 
@@ -46,6 +48,7 @@ Identitatea vizuală este originală: paletă „cameleon” (cerneală, jad, am
 | Date | Amazon Aurora PostgreSQL |
 | Media | Amazon S3 (multipart reluabil), AWS Elemental MediaConvert, worker audio, Amazon CloudFront; HLS + DASH; track audio separat |
 | Moderare media | Amazon Rekognition + filtre text + fingerprint audio / copyright screening |
+| Subtitrări | Amazon Transcribe (EN+RO), din Etapa 5 |
 | LIVE | Amazon IVS (Interactive Video Service) + chat WebSocket |
 | Evenimente | Amazon EventBridge, Amazon SQS, Amazon SNS |
 | Push | Amazon SNS Mobile Push + Firebase Cloud Messaging (FCM) pe Android |
@@ -76,6 +79,7 @@ Regiunea principală AWS: **eu-central-1 (Frankfurt)**. Livrarea media: **CloudF
 14. Confidențialitate globală — GDPR UE/SEE, UK GDPR, CCPA/CPRA, LGPD și alte regimuri; consimțământ, export, ștergere, vârstă 16+, jurnal
 15. Transfer de urmăritori — verificare duală, expirare 14 zile, anulare cât e pending, max 1 transfer / 6 luni
 16. Compliance pe țări — KYC, AML, sancțiuni, taxe, disponibilitate payout (vezi `09-country-compliance.md`)
+17. Paritate funcțională — Oglindă, Citat, Ziua, Cadre, Lentile, Subtitrări vii, Raft, Semnal și restul din `10-tiktok-parity-matrix.md`
 
 ## Convenții de documentație
 
@@ -118,4 +122,5 @@ Regiunea principală AWS: **eu-central-1 (Frankfurt)**. Livrarea media: **CloudF
 | Roadmap | Livrat în Etapa 0 |
 | Întrebări deschise | Actualizat — deciziile 2–4 și 7–10 confirmate; domeniul rămâne de confirmat; 5–6 sunt launch blockers |
 | Compliance pe țări | Livrat în Etapa 0 |
+| Matrice paritate TikTok | Livrat în Etapa 0 |
 | Poartă Etapa 1 | Blocat până proprietarul scrie explicit „Aprobat” |

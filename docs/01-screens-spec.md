@@ -172,7 +172,11 @@ Deep link-uri:
 ### SCR-FEED-HOME — Feed principal
 
 - **Tab-uri sus:** For You, Following. Ultimul tab folosit se reține local.
-- **Player:** un clip pe ecran, swipe vertical, autoplay, loop pe clipurile scurte, tap = pauză/play, dublu-tap = like, long-press = meniu (Nu mă interesează, Raportează, Salvează, Copiază link). Streaming adaptiv HLS (DASH ca alternativă) din CloudFront. Clipurile lungi (până la 1 oră) au scrubber și nu fac loop automat.
+- **Player:** un clip pe ecran, swipe vertical, autoplay, loop pe clipurile scurte, tap = pauză/play, dublu-tap = like, long-press = meniu (Nu mă interesează, Raportează, Salvează, Copiază link, Cadru curat, Viteză, Descărcare dacă e permisă). Streaming adaptiv HLS (DASH ca alternativă) din CloudFront. Clipurile lungi (până la 1 oră) au scrubber și nu fac loop automat.
+- **Viteză redare (v1):** 0.5x / 1x / 1.5x / 2x, ținută pe sesiune.
+- **Cadru curat (v1):** ascunde overlay-ul; long-press din nou îl readuce.
+- **Subtitrări vii (v1):** overlay dacă există track; stil din setări.
+- **Sponsorizat:** dacă un clip e promovat după Etapa 21, eticheta e obligatorie. În v1 nu există ads.
 - **Overlay:** avatar creator, username, follow, descriere expandabilă, hashtag-uri, badge sunet (titlu + autor original, tap → `SCR-SOUND` sau cameră cu sunet preselectat), like, comentarii, bookmark, share, cadou (dacă e activ).
 - Dacă sunetul e blocat global sau autorul a interzis refolosirea: badge-ul rămâne vizibil pe clipurile deja publicate, dar „Folosește sunetul” e dezactivat. Dacă moderarea a cerut mute, clipul se redă fără pista acelui sunet.
 - **Gesturi:** swipe stânga pe clip → profil creator; swipe dreapta → înapoi dacă s-a venit din alt ecran.
@@ -305,7 +309,8 @@ Deep link-uri:
 
 ### SCR-PUBLISH — Publicare
 
-- **Câmpuri:** descriere, hashtag-uri (autocomplete), mențiuni, copertă, vizibilitate (Public, Doar urmăritori, Privat), permite comentarii, permite duet/remix (**[DESCHIS]** Q-PROD-05), permite descărcare, **permite altora să folosească sunetul original al acestui clip** (implicit din setarea de cont), programare (Studio / creator), locație opțională (off implicit).
+- **Câmpuri:** descriere, hashtag-uri (autocomplete), mențiuni, copertă, vizibilitate (Public, Doar urmăritori, Privat), permite comentarii, permite **Oglindă**, permite **Citat**, permite descărcare, **permite altora să folosească sunetul original al acestui clip** (implicit din setarea de cont), programare (Studio / creator), locație opțională (off implicit).
+- Oglindă și Citat au UI în Etapa 14; flag-urile se salvează din v1 ca default off până atunci, ca să nu apară CTA moarte.
 - Dacă fingerprint-ul găsește muzică protejată fără licență, publicarea e blocată sau clipul e mutat până la decizie; vezi `SCR-SOUND-COPYRIGHT`.
 - **Acțiuni:** Publică, Salvează draft, Programează.
 - **Validări:** video prezent; descriere ≤ 2.200; max 30 hashtag-uri; programare în viitor, max 30 zile.
@@ -929,3 +934,80 @@ flowchart TD
 - UI-ul nu are string-uri hardcodate; EN și RO sunt complete la lansare.
 - „Folosește sunetul” respectă opt-out, block global și copyright.
 - Retragerea cere PIN + MFA; LIVE cere 18+, telefon, 30 zile, 1.000 urmăritori.
+
+---
+
+## 22. Ecrane pentru funcțiile de paritate adăugate
+
+Identitatea, regulile și etapa fiecărei funcții sunt în `10-tiktok-parity-matrix.md`. Toate ecranele de mai jos au loading / empty / error / offline.
+
+### SCR-MIRROR — Oglindă (Etapa 14)
+
+- Layout alăturat, sursă + cameră, sync play, timer.
+- CTA doar dacă sursa permite Oglinda.
+- Publicare: atribuire „Oglindă cu @autor”.
+
+### SCR-QUOTE — Citat (Etapa 14)
+
+- Selector fragment max 5 s, apoi cameră pe tot ecranul.
+- Preview: fragment marcat „Citat”, apoi continuarea.
+
+### SCR-DAY-TRAY / SCR-DAY-CREATE / SCR-DAY-VIEW — Ziua (Etapa 15)
+
+- Tray orizontal, creare foto/clip/text, vizionare 24 h, Cerc apropiat, salvare în Amintiri.
+- Expirat: empty „Ziua aceasta s-a încheiat”.
+
+### SCR-FRAMES-CREATE / SCR-FRAMES-VIEW — Cadre (Etapa 15)
+
+- 1–20 imagini, reorder, sunet opțional, swipe în feed.
+
+### SCR-LENSES — Lentile (Etapa 16)
+
+- Filtre, efecte, fundal, ajustări. Beauty off implicit.
+
+### SCR-CAPTIONS-EDIT — Subtitrări vii (Etapa 5)
+
+- Listă cue-uri editabile, limbă EN/RO, regenerare, publicare track.
+- Stări: generating, ready, failed, edited.
+
+### SCR-SHELF-HOME / SCR-SHELF-PRODUCT / SCR-SHELF-CHECKOUT — Raft (Etapa 20)
+
+- Catalog, produs, coș, checkout, comenzi, retur.
+- Indisponibil în țara fără e-commerce validat.
+
+### SCR-SIGNAL-BOOST / SCR-SIGNAL-ADS — Semnal (Etapa 21)
+
+- Boost postare: buget, durată, audiență 18+ dacă e personalizat.
+- Ads: creative, targeting conform, preview cu „Sponsorizat”, facturare.
+
+### SCR-REPOST — Redistribuie (Etapa 17)
+
+- Redistribuie către urmăritori, cu comentariu opțional. Undo.
+
+### SCR-SERIES — Serii (Etapa 17)
+
+- Creează serie, adaugă clipuri, redare secvențială de pe profil.
+
+### SCR-LIVE-STAGE — Scenă comună (Etapa 19)
+
+- Invitații guest, layout, mute/remove. Moderare LIVE se aplică.
+
+### SCR-LIVE-DUEL — Duel LIVE (Etapa 19)
+
+- Invitație, scor cadouri, timer, rezultat.
+
+### SCR-CIRCLE — Cerc (Etapa 19)
+
+- Abonament creator, beneficii, anulare. 18+.
+
+### SCR-TIME — Timp în Chamey (Etapa 18)
+
+- Limită zilnică, pauză, reminder seară, dashboard. Minori: 60 min implicit.
+
+### SCR-FAMILY — Legătură familie (Etapa 18)
+
+- Părinte leagă cont adolescent, limite, mesaje, conținut.
+
+### SCR-WEB-GATE — Chamey Web / Studio Web (Etapa 22)
+
+- Player și Studio în browser, același cont. Domeniul trebuie confirmat înainte.

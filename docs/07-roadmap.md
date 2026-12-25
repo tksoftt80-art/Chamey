@@ -26,6 +26,15 @@ Prima lansare publică include LIVE, portofel complet (coins, cadouri, diamonds,
 | 11 | Puncte | acumulare, redeem, anti-abuz |
 | 12 | Chamey Studio | analytics, programări, monetizare UI |
 | 13 | Hardening și lansare | performanță, cost, abuse, store listing |
+| 14 | Oglindă și Citat | reacție alăturată, citat 5 s |
+| 15 | Ziua și Cadre | efemer 24 h, carusel foto |
+| 16 | Lentile și accesibilitate extinsă | efecte, traducere captions, TTS |
+| 17 | Redistribuie, Serii, PiP, feed-uri | social discovery |
+| 18 | Timp și familie | well-being, family pairing |
+| 19 | LIVE extins și Cerc | multi-guest, duel, abonamente |
+| 20 | Raft | shop, checkout, TVA |
+| 21 | Semnal | boost și ads |
+| 22 | Chamey Web | player și Studio Web |
 
 Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile. Prima lansare publică **nu** iese fără LIVE, portofel, payout, upload 1 h și compliance pe țări. Portofelul nu se lansează fără ledger, KYC/AML/sancțiuni și moderare LIVE.
 
@@ -37,7 +46,7 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 
 **Livrabile:**
 
-- `/docs/README.md` și fișierele `01`–`09`
+- `/docs/README.md` și fișierele `01`–`10`
 - PR în `tksoftt80-art/Chamey`
 
 **Acceptanță:**
@@ -111,6 +120,8 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 - Multipart reluabil S3
 - Procesare fundal MediaConvert HLS + DASH + Rekognition + extragere sunet
 - Fingerprint copyright pe audio
+- Subtitrări vii: Transcribe + editor creator
+- Player: viteză, Cadru curat, descărcare cu semn
 - CloudFront global, player ABR
 - Status procesare pe profil + notificare
 - Drafturi locale
@@ -401,9 +412,11 @@ flowchart LR
 
 ## Scope prima lansare publică [CONFIRMAT]
 
-Prima lansare include Etapele 1–13: social video, upload 8 min / 1 h, „Folosește sunetul”, LIVE, portofel complet cu payout, puncte, transfer urmăritori, Studio, moderare, confidențialitate globală și compliance pe țări.
+Prima lansare include Etapele 1–13: social video, upload 8 min / 1 h, „Folosește sunetul”, LIVE, portofel complet cu payout, puncte, transfer urmăritori, Studio, moderare, confidențialitate globală, compliance pe țări, Subtitrări vii, viteză redare, Cadru curat și descărcare cu semn Chamey.
 
 Nu există variantă de lansare fără LIVE sau fără portofel.
+
+Post-lansare, realist: Oglindă/Citat (14), Ziua/Cadre (15), Lentile (16), Redistribuie/Serii (17), well-being (18), LIVE extins (19), Raft (20), Semnal (21), Web (22). Shop, Ads și AR avansat nu intră în ziua 1. Vezi `10-tiktok-parity-matrix.md`.
 
 ---
 

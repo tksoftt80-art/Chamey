@@ -1203,3 +1203,59 @@ Transfer neverificat:
 - Sunetele: favorite, trim, mixer, opt-out, report, copyright check.
 - Retragerea cere PIN + MFA; LIVE aplică 18+, telefon, 30 zile, 1.000 urmăritori.
 - Transferul expiră în 14 zile și e limitat la 1 / 6 luni.
+- Endpoint-urile de paritate de mai jos sunt pe etape; v1 expune doar ce e în Etapele 1–13.
+
+## 21. API pe etape pentru modulele de paritate
+
+### v1
+
+- `GET /v1/videos/{id}/captions?locale=`
+- `PATCH /v1/videos/{id}/captions` — editare creator
+- `POST /v1/videos/{id}/download` — URL cu semn Chamey dacă download e permis
+- `GET /v1/discover/trending`
+
+### Etapa 14
+
+- `POST /v1/videos/{id}/mirror`
+- `POST /v1/videos/{id}/quote` `{ startMs, endMs }`
+- `POST /v1/comments/{id}/video-reply`
+
+### Etapa 15
+
+- `POST /v1/day-posts` / `GET /v1/day-posts/tray` / `DELETE /v1/day-posts/{id}`
+- `POST /v1/frames` / `GET /v1/frames/{id}`
+
+### Etapa 16
+
+- `GET /v1/lenses`
+- `POST /v1/videos/{id}/captions/translate`
+
+### Etapa 17
+
+- `POST /v1/videos/{id}/repost` / `DELETE /v1/videos/{id}/repost`
+- `CRUD /v1/series`
+- `GET /v1/feed/known` / `GET /v1/feed/local`
+
+### Etapa 18
+
+- `GET/PATCH /v1/me/wellbeing`
+- `POST /v1/family/links`
+
+### Etapa 19
+
+- `POST /v1/live/{id}/stage/invite`
+- `POST /v1/live/{id}/duel`
+- `POST /v1/creators/{id}/circle/subscribe`
+
+### Etapa 20
+
+- `GET /v1/shelf/products` / `POST /v1/shelf/orders` / `GET /v1/shelf/orders/{id}`
+
+### Etapa 21
+
+- `POST /v1/signal/boosts` / `POST /v1/signal/campaigns`
+- `GET /v1/signal/ads/{id}/why`
+
+### Etapa 22
+
+- aceleași rute Studio/feed pentru Chamey Web, cu CORS și domeniu confirmat.

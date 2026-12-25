@@ -67,13 +67,17 @@ Valorile implicite sunt propunerea de lansare.
 | `privacy.filterComments` | Filtrează comentariile ofensatoare | toggle | on/off | on | server | ascunde automat | clasificare text |
 | `privacy.commentKeywordFilter` | Cuvinte blocate în comentarii | listă text | max 100 termeni | gol | server | — | filtru pe comentariile de pe clipurile mele |
 | `privacy.allowDownload` | Permite descărcarea clipurilor mele | toggle | on/off | off | server | buton download | watermark + URL doar dacă on |
-| `privacy.allowDuet` | Permite duet/remix | toggle | on/off | on | server | CTA duet | flag pe video **[DESCHIS]** Q-PROD-05 |
+| `privacy.allowMirror` | Permite Oglindă pe clipurile mele | toggle | on/off | off până la Etapa 14; apoi on | server | CTA Oglindă | `videos.allow_mirror` |
+| `privacy.allowQuote` | Permite Citat din clipurile mele | toggle | on/off | off până la Etapa 14; apoi on | server | CTA Citat | `videos.allow_quote` |
+| `privacy.allowRepost` | Permite Redistribuire | toggle | on/off | on | server | CTA Redistribuie | Etapa 17 |
 | `privacy.allowSoundReuse` | Permite altora să folosească sunetul meu original | toggle | on/off | on | server | CTA Folosește sunetul pe sunetele mele noi | `users.allow_sound_reuse`; clipurile pot override la publish |
 | `privacy.whoCanMention` | Cine mă poate menționa | single-select | everyone, followers, nobody | everyone | server | — | validare mențiuni |
 | `privacy.whoCanTag` | Cine mă poate eticheta | single-select | everyone, followers, nobody | followers | server | — | validare tag |
 | `privacy.blockedAccounts` | Conturi blocate | navigare | listă | gol | server | ascunde conținut | `blocks` |
 | `privacy.mutedAccounts` | Conturi pe mute | navigare | listă | gol | server | ascunde din feed/notificări, fără blocare | `mutes` |
-| `privacy.personalizedAds` | Reclame personalizate | toggle | on/off | off | server | ads contextuale dacă off | necesită consimțământ marketing |
+| `privacy.personalizedAds` | Reclame personalizate | toggle | on/off | off | server | ads contextuale dacă off | GDPR/DSA; doar 18+; Etapa 21 |
+| `ads.whyThisAd` | De ce văd această reclamă | navigare | — | — | server | explicație targeting | Etapa 21 |
+| `shop.orderUpdates` | Notificări comenzi Raft | toggle | on/off | on | server | — | Etapa 20 |
 | `privacy.personalizedFeed` | Personalizare For You | toggle | on/off | on | server | feed mai puțin personalizat dacă off | ranking folosește doar semnale non-profil + popularitate |
 
 Note:
@@ -130,6 +134,9 @@ Agregare: like-urile și follow-urile se grupează („Ana și alți 12 ți-au a
 | `content.autoplay` | Redare automată | toggle | on/off | on | local | player | — |
 | `content.muteOnStart` | Pornește fără sunet | toggle | on/off | off | local | player | — |
 | `content.captionsDefault` | Subtitrări implicite | toggle | on/off | off | both | player | preferință |
+| `content.captionsTranslate` | Tradu subtitrările în limba app | toggle | on/off | off | both | player | Etapa 16 |
+| `content.playbackSpeedDefault` | Viteză redare implicită | single-select | 0.5, 1, 1.5, 2 | 1 | local | player | — |
+| `content.clearModeHint` | Indiciu Cadru curat | toggle | on/off | on | local | hint o dată | — |
 | `content.filteredWordsFeed` | Cuvinte filtrate în feed | listă | max 50 | gol | server | ascunde clipuri cu termen în descriere | filtru post-rank |
 | `content.resetForYou` | Resetează For You | acțiune + confirmare | — | — | server | feed reîncărcat | șterge semnale de personalizare, păstrează securitate |
 | `content.notInterestedHistory` | Gestionează „Nu mă interesează” | listă + undo | — | — | server | — | `feed_negative_signals` |
@@ -185,7 +192,7 @@ Notificările de plată eșuată, refund și retragere nu pot fi oprite.
 | `studio.defaultVisibility` | Vizibilitate implicită clip nou | single-select | public, followers, private | public | both | publish form | — |
 | `studio.defaultAllowComments` | Comentarii implicite | toggle | on/off | on | both | publish form | — |
 | `studio.watermarkDownloads` | Watermark la descărcare | toggle | on/off | on | server | — | MediaConvert overlay dacă download permis |
-| `studio.autoCaptions` | Generează subtitrări automat | toggle | on/off | off | server | — | fără Transcribe în v1 **[DESCHIS]** Q-TECH-06 |
+| `studio.autoCaptions` | Generează subtitrări automat | toggle | on/off | on | server | editor cue-uri | AWS Transcribe EN+RO, Etapa 5 |
 | `studio.defaultAllowSoundReuse` | Refolosire sunet implicită la clip nou | toggle | on/off | urmează `privacy.allowSoundReuse` | both | publish form | override per video |
 | `studio.commentInboxAlerts` | Alerte comentarii noi pe clipurile mele | toggle | on/off | on | server | — | notificări Studio |
 
@@ -203,6 +210,7 @@ Notificările de plată eșuată, refund și retragere nu pot fi oprite.
 | `a11y.haptic` | Feedback haptic | toggle | on/off | on | local | like, record, gift | — |
 | `a11y.screenReaderHints` | Indicii TalkBack extinse | toggle | on/off | on | local | contentDescription | — |
 | `a11y.disableAutoplay` | Oprește autoplay | toggle | on/off | off | local | player cere tap | — |
+| `a11y.tts` | Voce din text | toggle | on/off | off | local | citește overlay/comentarii | Etapa 16 |
 
 ---
 
@@ -265,6 +273,17 @@ Fiecare schimbare de consimțământ scrie un rând în `consent_events` cu vers
 | `legal.licenses` | Licențe open source | navigare | — | — | local | listă | — |
 | `legal.appVersion` | Versiune aplicație | read-only | semver + build | — | local | afișare | remote config min version |
 | `support.logout` | Deconectare | acțiune + confirmare | — | — | both | șterge tokeni locali | revoke sesiunea curentă |
+
+---
+
+## 13b. Timp și familie
+
+| ID | Setare | Control | Valori | Implicit | Persistenta | Impact client | Impact backend |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `wellbeing.dailyLimitMin` | Limită zilnică | single-select | off, 30, 60, 90, 120 | off; 60 pentru 16–17 | both | ecran pauză | Etapa 18 |
+| `wellbeing.breakReminderMin` | Pauză după | single-select | off, 20, 40, 60 | off | local | reminder | — |
+| `wellbeing.sleepReminder` | Reminder seară | time | HH:mm sau off | off | both | notificare locală | — |
+| `family.pairing` | Legătură familie | navigare | — | nelegat | server | controale părinte | Etapa 18 |
 
 ---
 

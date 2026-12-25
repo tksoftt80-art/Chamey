@@ -287,6 +287,26 @@ Detalii în `01-screens-spec.md`, `04-database-schema.md`, `05-api-spec.md`.
 
 ---
 
+## 12b. Raft și Semnal
+
+### Raft (Etapa 20)
+
+- Disponibil doar în țări cu e-commerce validat juridic; altfel `shop_availability = blocked`.
+- Informații precontractuale, preț cu TVA, dreptul de retragere, retur, contact merchant.
+- Minori: fără checkout. Cumpărătorul Raft e 18+.
+- DSA / consumer law UE: trasabilitate trader, ranking produse, reclamații.
+
+### Semnal (Etapa 21)
+
+- Etichetă **Sponsorizat** obligatorie.
+- Ads personalizate doar cu consimțământ și doar 18+.
+- Minori: fără ads personalizate; eventual contextuale, dacă juristul permite.
+- „De ce văd această reclamă” și opt-out.
+- DSA: registru ads, targeting transparency.
+- Facturare advertiser separată de coins; TVA pe servicii ads după țară.
+
+---
+
 ## 13. Ce rămâne de confirmat
 
 - Domeniul final (nu schimbă matricea).

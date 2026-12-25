@@ -255,6 +255,92 @@ PK `(user_id, sound_id)`, `created_at`. Index `(user_id, created_at DESC)`.
 `id`, `sound_id FK`, `actor_id FK`, `action` (`allow`,`disable_reuse`,`block_global`,`mute_existing`,`restrict_existing`,`restore`), `reason`, `created_at`.  
 Append-only audit.
 
+### `remix_links`
+
+`id`, `child_video_id UNIQUE FK`, `parent_video_id FK`, `kind` (`mirror`,`quote`,`video_reply`), `quote_start_ms NULL`, `quote_end_ms NULL`, `created_at`.  
+CHECK: `kind = quote` ⇒ fragment ≤ 5000 ms.
+
+### `day_posts`
+
+`id`, `author_id FK`, `kind` (`photo`,`video`,`text`), `media_asset_id NULL`, `body NULL`, `audience` (`public`,`followers`,`close_circle`), `expires_at`, `saved_to_memories boolean`, `created_at`.  
+Index `(author_id, expires_at)`.
+
+### `day_views`
+
+PK `(day_post_id, viewer_id)`, `viewed_at`.
+
+### `frame_posts`
+
+`video_id PK FK`, `frame_count CHECK 1–20`, `sound_id NULL`.
+
+### `frame_items`
+
+PK `(video_id, position)`, `media_asset_id FK`, `alt_text`.
+
+### `caption_tracks`
+
+`id`, `video_id FK`, `locale`, `source` (`transcribe`,`creator`,`translated`), `status` (`queued`,`ready`,`failed`), `created_at`.
+
+### `caption_cues`
+
+`id`, `track_id FK`, `start_ms`, `end_ms`, `body`, `position`.
+
+### `lens_catalog`
+
+`id`, `code`, `kind` (`filter`,`effect`,`background`,`adjust`), `min_app_version`, `active`.
+
+### `video_lenses`
+
+PK `(video_id, lens_id)`, `params jsonb`.
+
+### `reposts`
+
+PK `(user_id, video_id)`, `comment varchar(200)`, `created_at`.
+
+### `series`
+
+`id`, `creator_id FK`, `title`, `visibility`, `created_at`.
+
+### `series_items`
+
+PK `(series_id, video_id)`, `position`.
+
+### `shop_merchants`
+
+`id`, `owner_user_id FK`, `country_code`, `status`, `created_at`.
+
+### `shop_products`
+
+`id`, `merchant_id FK`, `title`, `price_micros`, `currency`, `stock`, `status`.
+
+### `shop_tags`
+
+`id`, `product_id FK`, `target_type` (`video`,`live`,`frames`), `target_id`.
+
+### `shop_orders`
+
+`id`, `buyer_id`, `merchant_id`, `status`, `total_micros`, `tax_micros`, `country_code`, `created_at`.
+
+### `ad_campaigns`
+
+`id`, `advertiser_id`, `kind` (`boost`,`ads`), `status`, `budget_micros`, `starts_at`, `ends_at`.
+
+### `ad_creatives`
+
+`id`, `campaign_id FK`, `video_id NULL`, `label` DEFAULT `sponsored`.
+
+### `ad_impressions`
+
+`id`, `campaign_id`, `user_id NULL`, `created_at`. Partiționat.
+
+### `wellbeing_limits`
+
+`user_id PK`, `daily_limit_min`, `updated_at`.
+
+### `family_links`
+
+`id`, `parent_user_id`, `teen_user_id`, `status`, `created_at`.
+
 ### `hashtags`
 
 `id`, `tag citext UNIQUE`, `video_count`, `created_at`.  
@@ -277,7 +363,11 @@ GIN trgm pe `tag`.
 | source | text | NOT NULL DEFAULT `import` CHECK in (`in_app`,`import`) |
 | width / height | integer | NULL |
 | allow_comments | boolean | NOT NULL DEFAULT true |
-| allow_duet | boolean | NOT NULL DEFAULT true |
+| allow_duet | boolean | NOT NULL DEFAULT false |
+| allow_mirror | boolean | NOT NULL DEFAULT false |
+| allow_quote | boolean | NOT NULL DEFAULT false |
+| allow_repost | boolean | NOT NULL DEFAULT true |
+| media_kind | text | NOT NULL DEFAULT `video` CHECK in (`video`,`frames`,`day`) |
 | allow_download | boolean | NOT NULL DEFAULT false |
 | maturity | text | CHECK in (`general`,`teen`,`mature`) DEFAULT `general` |
 | language | text | NULL |
