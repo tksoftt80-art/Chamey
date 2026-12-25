@@ -1,0 +1,62 @@
+# Secrets and signing — never commit
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.mobileprovision
+keystore.properties
+signing.properties
+google-services.json
+**/secrets/**
+.env
+.env.*
+!.env.example
+local.properties
+**/aws-credentials*
+**/*credentials*.json
+cdk.context.json
+
+# Android / Gradle
+.gradle/
+**/build/
+captures/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.iml
+.idea/
+*.hprof
+.navigation/
+lint/intermediates/
+lint/generated/
+lint/outputs/
+lint/tmp/
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-store/
+dist/
+coverage/
+*.tsbuildinfo
+
+# CDK
+cdk.out/
+.cdk.staging/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.cursor/
+
+# Test / local
+*.log
+.turbo/

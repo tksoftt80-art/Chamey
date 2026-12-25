@@ -1,0 +1,16 @@
+{
+  "app": "npx tsx bin/chamey.ts",
+  "watch": {
+    "include": ["**"],
+    "exclude": ["cdk.out", "dist", "node_modules", "test"]
+  },
+  "context": {
+    "env": "test",
+    "region": "eu-central-1",
+    "@aws-cdk/aws-iam:minimizePolicies": true,
+    "@aws-cdk/core:checkSecretUsage": true,
+    "@aws-cdk/aws-rds:lowercaseDbIdentifier": true,
+    "@aws-cdk/aws-lambda:recognizeLayerVersion": true,
+    "@aws-cdk/core:target-partitions": ["aws"]
+  }
+}

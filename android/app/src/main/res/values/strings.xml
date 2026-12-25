@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chamey</string>
+    <string name="splash_loading">Starting Chamey</string>
+    <string name="splash_retry">Try again</string>
+    <string name="splash_offline_title">No connection</string>
+    <string name="splash_offline_body">Chamey needs a network connection to load configuration.</string>
+    <string name="splash_error_title">Could not start Chamey</string>
+    <string name="splash_error_body">Configuration could not be loaded. Try again.</string>
+    <string name="splash_unconfigured_title">API is not configured</string>
+    <string name="splash_unconfigured_body">This build does not yet have the test API address. Deploy the AWS test environment, then rebuild the APK with CHAMEY_API_BASE_URL.</string>
+    <string name="splash_maintenance_title">Chamey is under maintenance</string>
+    <string name="splash_maintenance_body">Please try again later.</string>
+    <string name="splash_update_title">Update required</string>
+    <string name="splash_update_body">Install a newer Chamey build to continue.</string>
+    <string name="welcome_slogan">Short videos, in your own light.</string>
+    <string name="welcome_create_account">Create account</string>
+    <string name="welcome_sign_in">Sign in</string>
+    <string name="welcome_guest">Continue as guest</string>
+    <string name="welcome_terms">Terms</string>
+    <string name="welcome_privacy">Privacy</string>
+    <string name="welcome_cookies">Cookies</string>
+    <string name="welcome_language">Language</string>
+    <string name="welcome_language_en">English</string>
+    <string name="welcome_language_ro">Română</string>
+    <string name="gate_accounts_title">Accounts are not open yet</string>
+    <string name="gate_accounts_body">Account creation and sign-in start in the next approved stage. This foundation build only verifies startup, language, and remote configuration.</string>
+    <string name="gate_guest_title">Guest browsing is not open yet</string>
+    <string name="gate_guest_body">The public feed is delivered in a later stage. No sample videos are shown here.</string>
+    <string name="legal_unpublished_title">Document not published</string>
+    <string name="legal_unpublished_body">The legal text for this document is not published yet. It will be added before public launch.</string>
+    <string name="action_back">Back</string>
+    <string name="cd_logo">Chamey logo</string>
+</resources>
