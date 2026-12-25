@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.chamey.android.R
+import app.chamey.android.auth.AuthFieldErrors
 import app.chamey.android.data.ApiFailure
 import app.chamey.android.data.AuthSession
 import app.chamey.android.data.ChameyApi
@@ -41,28 +42,52 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var submitting by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var fieldErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var banner by remember { mutableStateOf<String?>(null) }
 
     AuthScaffold(title = stringResource(R.string.login_title), onBack = onBack) {
         if (!infoMessage.isNullOrBlank()) {
             Text(infoMessage, color = colors.actionPrimary, style = ChameyTypography.callout)
         }
-        ChameyTextField(login, { login = it }, stringResource(R.string.login_identifier))
-        ChameyTextField(password, { password = it }, stringResource(R.string.login_password), password = true, passwordVisible = showPassword)
+        ChameyTextField(
+            login,
+            {
+                login = it
+                fieldErrors = fieldErrors - "login"
+                banner = null
+            },
+            stringResource(R.string.login_identifier),
+            error = fieldErrors["login"]?.let { AuthFieldErrors.message(context, "login", it) },
+        )
+        ChameyTextField(
+            password,
+            {
+                password = it
+                fieldErrors = fieldErrors - "password"
+                banner = null
+            },
+            stringResource(R.string.login_password),
+            password = true,
+            passwordVisible = showPassword,
+            error = fieldErrors["password"]?.let { AuthFieldErrors.message(context, "password", it) },
+        )
         TextButton(onClick = { showPassword = !showPassword }) {
             Text(
                 if (showPassword) stringResource(R.string.signup_hide_password) else stringResource(R.string.signup_show_password),
                 color = colors.actionPrimary,
             )
         }
-        if (error != null) Text(error!!, color = colors.actionDanger, style = ChameyTypography.callout)
+        if (banner != null) Text(banner!!, color = colors.actionDanger, style = ChameyTypography.callout)
         ChameyButton(
             label = if (submitting) stringResource(R.string.auth_submitting) else stringResource(R.string.login_submit),
             onClick = {
-                if (login.isBlank() || password.isBlank()) {
-                    error = context.getString(R.string.error_required)
-                    return@ChameyButton
+                val local = buildMap {
+                    if (login.isBlank()) put("login", "required")
+                    if (password.isBlank()) put("password", "required")
                 }
+                fieldErrors = local
+                banner = null
+                if (local.isNotEmpty()) return@ChameyButton
                 submitting = true
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
@@ -75,9 +100,15 @@ fun LoginScreen(
                             if (failure is ApiFailure.Http && failure.code == "EMAIL_NOT_VERIFIED") {
                                 val email = failure.details.firstOrNull { it.first == "email" }?.second
                                     ?: login.trim().takeIf { it.contains("@") }
-                                if (email != null) onNeedVerify(email) else error = mapAuthError(context, failure)
+                                if (email != null) onNeedVerify(email) else banner = mapAuthError(context, failure)
+                            } else if (failure is ApiFailure.Http && failure.details.isNotEmpty()) {
+                                fieldErrors = AuthFieldErrors.fromDetails(failure.details)
+                                banner = failure.errorMessage
+                            } else if (failure is ApiFailure.Http && failure.code == "UNAUTHENTICATED") {
+                                fieldErrors = mapOf("password" to "invalid")
+                                banner = failure.errorMessage ?: context.getString(R.string.error_generic)
                             } else {
-                                error = mapAuthError(context, failure)
+                                banner = AuthFieldErrors.banner(context, failure) ?: mapAuthError(context, failure)
                             }
                         },
                     )

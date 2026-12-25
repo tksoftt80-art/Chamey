@@ -4,12 +4,15 @@ import type { CognitoPort } from "../src/auth/cognito.js";
 import { createMemoryStore } from "../src/auth/memory-store.js";
 import {
   AuthFailure,
+  forgotPassword,
   login,
   logout,
+  mapCognito,
   resetPassword,
   signup,
   verifyEmail,
 } from "../src/auth/service.js";
+import { authFailure } from "../src/http/auth-response.js";
 import { apiEventWithBody } from "./helpers.js";
 
 function cognitoMock(overrides: Partial<CognitoPort> = {}): CognitoPort {
@@ -135,6 +138,101 @@ describe("auth service", () => {
         ),
       (error: unknown) => error instanceof AuthFailure && error.code === "VALIDATION_ERROR",
     );
+  });
+
+  it("creates a pending user for the reported owner signup payload", async () => {
+    const store = createMemoryStore();
+    const result = await signup(
+      { cognito: cognitoMock(), store },
+      apiEventWithBody("/v1/auth/signup", {
+        email: "tksoft80@gmail.com",
+        password: "ParolaLunga1",
+        firstName: "Tudor",
+        lastName: "Soft",
+        username: "tksoft80",
+        birthDate: "2002-12-25",
+        declaredCountry: "RO",
+        locale: "ro",
+        acceptedTermsVersion: "2026-12-01",
+        acceptedPrivacyVersion: "2026-12-01",
+        termsAccepted: true,
+        privacyAccepted: true,
+      }),
+    );
+    assert.equal(result.emailVerificationRequired, true);
+    assert.equal(store.users[0]?.email, "tksoft80@gmail.com");
+  });
+
+  it("maps Cognito InvalidPasswordException to a localized password policy error", () => {
+    const error = Object.assign(new Error("Password did not conform with policy"), {
+      name: "InvalidPasswordException",
+    });
+    const mapped = mapCognito(error);
+    assert.equal(mapped.code, "VALIDATION_ERROR");
+    assert.deepEqual(mapped.details, [{ field: "password", issue: "policy" }]);
+    assert.equal(mapped.messageKey, "password_policy");
+    const ro = JSON.parse(authFailure(mapped, "req-ro", "ro").body) as { error: { message: string } };
+    const en = JSON.parse(authFailure(mapped, "req-en", "en").body) as { error: { message: string } };
+    assert.match(ro.error.message, /cel puțin 10 caractere/);
+    assert.match(en.error.message, /at least 10 characters/);
+  });
+
+  it("maps Cognito InvalidParameterException to the actual field", () => {
+    const emailError = Object.assign(new Error("Invalid email address format."), {
+      name: "InvalidParameterException",
+    });
+    const mapped = mapCognito(emailError);
+    assert.equal(mapped.code, "VALIDATION_ERROR");
+    assert.deepEqual(mapped.details, [{ field: "email", issue: "invalid" }]);
+    assert.equal(mapped.messageKey, "invalid_email");
+    const ro = JSON.parse(authFailure(mapped, "req-email", "ro").body) as { error: { message: string } };
+    assert.equal(ro.error.message, "Introdu o adresă de email validă.");
+  });
+
+  it("logs in with username after verification and rejects a wrong password", async () => {
+    const store = createMemoryStore();
+    const runtime = {
+      cognito: cognitoMock({
+        async initiatePasswordAuth(_email, password) {
+          if (password !== "ParolaLunga1") {
+            throw Object.assign(new Error("Incorrect username or password."), { name: "NotAuthorizedException" });
+          }
+          return { accessToken: "access", idToken: "id", refreshToken: "refresh", expiresIn: 3600 };
+        },
+      }),
+      store,
+    };
+    await signup(runtime, apiEventWithBody("/v1/auth/signup", signupBody));
+    await verifyEmail(runtime, apiEventWithBody("/v1/auth/verify-email", { email: "ana@example.com", code: "123456" }));
+    const byUsername = await login(
+      runtime,
+      apiEventWithBody("/v1/auth/login", { login: "ana.pop", password: "ParolaLunga1" }),
+    );
+    assert.equal(byUsername.user.username, "ana.pop");
+    await assert.rejects(
+      () => login(runtime, apiEventWithBody("/v1/auth/login", { login: "ana@example.com", password: "WrongPass1" })),
+      (error: unknown) => error instanceof AuthFailure && error.code === "UNAUTHENTICATED",
+    );
+  });
+
+  it("sends a forgot-password code and resets with a valid password", async () => {
+    const store = createMemoryStore();
+    const runtime = { cognito: cognitoMock(), store };
+    await signup(runtime, apiEventWithBody("/v1/auth/signup", signupBody));
+    const forgot = await forgotPassword(
+      runtime,
+      apiEventWithBody("/v1/auth/forgot-password", { email: "ana@example.com" }),
+    );
+    assert.equal(forgot.sent, true);
+    const reset = await resetPassword(
+      runtime,
+      apiEventWithBody("/v1/auth/reset-password", {
+        email: "ana@example.com",
+        code: "123456",
+        newPassword: "ParolaNoua12",
+      }),
+    );
+    assert.equal(reset.reset, true);
   });
 
   it("requires a bearer token for logout", async () => {

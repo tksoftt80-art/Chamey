@@ -13,7 +13,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import app.chamey.android.R
+import app.chamey.android.auth.AuthFieldErrors
 import app.chamey.android.auth.AuthValidators
+import app.chamey.android.data.ApiFailure
 import app.chamey.android.data.ChameyApi
 import app.chamey.android.ui.components.ChameyButton
 import app.chamey.android.ui.components.ChameyTextField
@@ -34,17 +36,28 @@ fun ForgotPasswordScreen(
     val scope = rememberCoroutineScope()
     var email by remember { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var banner by remember { mutableStateOf<String?>(null) }
 
     AuthScaffold(title = stringResource(R.string.forgot_title), onBack = onBack) {
         Text(stringResource(R.string.forgot_body), style = ChameyTypography.body, color = colors.textSecondary)
-        ChameyTextField(email, { email = it }, stringResource(R.string.signup_email), keyboardType = KeyboardType.Email)
-        if (error != null) Text(error!!, color = colors.actionDanger)
+        ChameyTextField(
+            email,
+            {
+                email = it
+                emailError = null
+                banner = null
+            },
+            stringResource(R.string.signup_email),
+            keyboardType = KeyboardType.Email,
+            error = emailError,
+        )
+        if (banner != null) Text(banner!!, color = colors.actionDanger)
         ChameyButton(
             label = if (submitting) stringResource(R.string.auth_submitting) else stringResource(R.string.forgot_submit),
             onClick = {
                 if (!AuthValidators.isEmail(email)) {
-                    error = context.getString(R.string.error_email)
+                    emailError = context.getString(R.string.error_email)
                     return@ChameyButton
                 }
                 submitting = true
@@ -55,7 +68,13 @@ fun ForgotPasswordScreen(
                     submitting = false
                     result.fold(
                         onSuccess = { onCodeSent(email.trim()) },
-                        onFailure = { error = mapAuthError(context, it) },
+                        onFailure = { failure ->
+                            if (failure is ApiFailure.Http && failure.details.any { it.first == "email" }) {
+                                emailError = context.getString(R.string.error_email)
+                            } else {
+                                banner = AuthFieldErrors.banner(context, failure) ?: mapAuthError(context, failure)
+                            }
+                        },
                     )
                 }
             },

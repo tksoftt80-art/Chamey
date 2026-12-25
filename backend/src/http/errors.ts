@@ -36,6 +36,10 @@ const AUTH_MESSAGES: Record<Locale, Record<string, string>> = {
     invalid_code: "The verification code is invalid or expired.",
     password_reset_done: "Password updated. Sign in with your new password.",
     terms_required: "You must accept the Terms and Privacy Policy.",
+    password_policy:
+      "Password must be at least 10 characters, include a lowercase letter and a digit, and must not start or end with a space.",
+    invalid_email: "Enter a valid email address.",
+    invalid_parameter: "One of the submitted fields is invalid.",
   },
   ro: {
     invalid_credentials: "Emailul sau parola sunt greșite.",
@@ -47,6 +51,10 @@ const AUTH_MESSAGES: Record<Locale, Record<string, string>> = {
     invalid_code: "Codul de verificare este invalid sau a expirat.",
     password_reset_done: "Parola a fost actualizată. Autentifică-te cu parola nouă.",
     terms_required: "Trebuie să accepți Termenii și Politica de confidențialitate.",
+    password_policy:
+      "Parola trebuie să aibă cel puțin 10 caractere, o literă mică și o cifră, fără spații la început sau la sfârșit.",
+    invalid_email: "Introdu o adresă de email validă.",
+    invalid_parameter: "Unul dintre câmpurile trimise nu este valid.",
   },
 };
 

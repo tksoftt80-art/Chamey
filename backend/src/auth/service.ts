@@ -2,9 +2,9 @@ import type { APIGatewayProxyEvent } from "aws-lambda";
 import { headerValue, type Locale } from "../http/locale.js";
 import { localizedAuthMessage } from "../http/errors.js";
 import { evaluateAge } from "./age.js";
-import { cognitoErrorName, type CognitoPort } from "./cognito.js";
+import { cognitoErrorMessage, cognitoErrorName, safeCognitoMessage, type CognitoPort } from "./cognito.js";
 import { PRIVACY_VERSION, TERMS_VERSION } from "./legal.js";
-import { isStrongPassword } from "./password.js";
+import { isStrongPassword, passwordIssues } from "./password.js";
 import type { UserStore } from "./store.js";
 import { publicUser } from "./users.js";
 import {
@@ -30,6 +30,7 @@ export class AuthFailure extends Error {
       | "UNAVAILABLE",
     readonly details: FieldIssue[] = [],
     readonly messageKey?: string,
+    readonly cognitoErrorName?: string,
   ) {
     super(code);
   }
@@ -56,30 +57,52 @@ function accessTokenFrom(event: APIGatewayProxyEvent): string | null {
   return match?.[1]?.trim() || null;
 }
 
-function mapCognito(error: unknown): AuthFailure {
+function mapInvalidParameter(message: string): AuthFailure {
+  const lower = message.toLowerCase();
+  if (lower.includes("email")) {
+    return new AuthFailure("VALIDATION_ERROR", [{ field: "email", issue: "invalid" }], "invalid_email");
+  }
+  if (lower.includes("password")) {
+    return new AuthFailure("VALIDATION_ERROR", [{ field: "password", issue: "policy" }], "password_policy");
+  }
+  if (lower.includes("code") || lower.includes("confirmation")) {
+    return new AuthFailure("VALIDATION_ERROR", [{ field: "code", issue: "invalid" }], "invalid_code");
+  }
+  if (lower.includes("username")) {
+    return new AuthFailure("VALIDATION_ERROR", [{ field: "username", issue: "invalid" }]);
+  }
+  return new AuthFailure("VALIDATION_ERROR", [{ field: "request", issue: "invalid_parameter" }], "invalid_parameter");
+}
+
+export function mapCognito(error: unknown): AuthFailure {
   const name = cognitoErrorName(error);
+  const safeMessage = safeCognitoMessage(cognitoErrorMessage(error));
+  console.error("cognito_error", { name, message: safeMessage });
   switch (name) {
     case "UsernameExistsException":
-      return new AuthFailure("CONFLICT", [{ field: "email", issue: "taken" }], "email_taken");
+      return new AuthFailure("CONFLICT", [{ field: "email", issue: "taken" }], "email_taken", name);
     case "InvalidPasswordException":
-    case "InvalidParameterException":
-      return new AuthFailure("VALIDATION_ERROR", [{ field: "password", issue: "policy" }]);
+      return new AuthFailure("VALIDATION_ERROR", [{ field: "password", issue: "policy" }], "password_policy", name);
+    case "InvalidParameterException": {
+      const mapped = mapInvalidParameter(safeMessage);
+      return new AuthFailure(mapped.code, mapped.details, mapped.messageKey, name);
+    }
     case "CodeMismatchException":
     case "ExpiredCodeException":
-      return new AuthFailure("VALIDATION_ERROR", [{ field: "code", issue: "invalid" }], "invalid_code");
+      return new AuthFailure("VALIDATION_ERROR", [{ field: "code", issue: "invalid" }], "invalid_code", name);
     case "NotAuthorizedException":
     case "UserNotFoundException":
-      return new AuthFailure("UNAUTHENTICATED", [], "invalid_credentials");
+      return new AuthFailure("UNAUTHENTICATED", [], "invalid_credentials", name);
     case "UserNotConfirmedException":
-      return new AuthFailure("EMAIL_NOT_VERIFIED", [], "email_not_verified");
+      return new AuthFailure("EMAIL_NOT_VERIFIED", [], "email_not_verified", name);
     case "TooManyRequestsException":
     case "LimitExceededException":
     case "TooManyFailedAttemptsException":
-      return new AuthFailure("RATE_LIMITED");
+      return new AuthFailure("RATE_LIMITED", [], undefined, name);
     case "CodeDeliveryFailureException":
-      return new AuthFailure("UNAVAILABLE");
+      return new AuthFailure("UNAVAILABLE", [], undefined, name);
     default:
-      return new AuthFailure("INTERNAL");
+      return new AuthFailure("INTERNAL", [], undefined, name);
   }
 }
 
@@ -357,7 +380,13 @@ export async function resetPassword(runtime: AuthRuntime, event: APIGatewayProxy
   const issues: FieldIssue[] = [];
   if (!email) issues.push({ field: "email", issue: "invalid" });
   if (!code) issues.push({ field: "code", issue: "invalid" });
-  if (!isStrongPassword(newPassword)) issues.push({ field: "newPassword", issue: "policy" });
+  if (!newPassword) {
+    issues.push({ field: "newPassword", issue: "required" });
+  } else {
+    for (const issue of passwordIssues(newPassword)) {
+      issues.push({ field: "newPassword", issue });
+    }
+  }
   if (issues.length > 0 || !email || !code) {
     throw new AuthFailure("VALIDATION_ERROR", issues);
   }

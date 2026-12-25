@@ -45,7 +45,7 @@
     <string name="signup_password_confirm">Confirmă parola</string>
     <string name="signup_show_password">Arată parola</string>
     <string name="signup_hide_password">Ascunde parola</string>
-    <string name="signup_password_rules">Cel puțin 10 caractere, cu o literă mică și o cifră.</string>
+    <string name="signup_password_rules">Cel puțin 10 caractere, cu o literă mică și o cifră. Fără spații la început sau la sfârșit.</string>
     <string name="signup_password_ok">Parola respectă cerințele.</string>
     <string name="signup_country">Cod țară (ISO, ex. RO)</string>
     <string name="signup_birth_date">Data nașterii</string>
@@ -146,4 +146,6 @@
     <string name="error_required">Completează toate câmpurile obligatorii.</string>
     <string name="error_offline">Fără conexiune. Încearcă din nou.</string>
     <string name="error_generic">A apărut o problemă. Încearcă din nou.</string>
+    <string name="error_email_taken">Există deja un cont cu acest email.</string>
+    <string name="error_username_taken">Acest username este deja folosit.</string>
 </resources>

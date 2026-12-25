@@ -45,7 +45,7 @@
     <string name="signup_password_confirm">Confirm password</string>
     <string name="signup_show_password">Show password</string>
     <string name="signup_hide_password">Hide password</string>
-    <string name="signup_password_rules">At least 10 characters, with a lowercase letter and a number.</string>
+    <string name="signup_password_rules">At least 10 characters, with a lowercase letter and a number. No spaces at the start or end.</string>
     <string name="signup_password_ok">Password meets the requirements.</string>
     <string name="signup_country">Country code (ISO, e.g. RO)</string>
     <string name="signup_birth_date">Date of birth</string>
@@ -146,4 +146,6 @@
     <string name="error_required">Fill in all required fields.</string>
     <string name="error_offline">No connection. Try again.</string>
     <string name="error_generic">Something went wrong. Try again.</string>
+    <string name="error_email_taken">An account with this email already exists.</string>
+    <string name="error_username_taken">This username is already taken.</string>
 </resources>

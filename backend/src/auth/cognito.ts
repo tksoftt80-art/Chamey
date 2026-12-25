@@ -174,3 +174,17 @@ export function cognitoErrorName(error: unknown): string {
   }
   return "UnknownError";
 }
+
+export function cognitoErrorMessage(error: unknown): string {
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+  return "";
+}
+
+export function safeCognitoMessage(message: string): string {
+  return message
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]")
+    .replace(/\b\d{6}\b/g, "[redacted-code]")
+    .slice(0, 240);
+}
