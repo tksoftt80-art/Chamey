@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import * as cdk from "aws-cdk-lib";
-import { Template } from "aws-cdk-lib/assertions";
+import { Match, Template } from "aws-cdk-lib/assertions";
 import { ChameyTestStack } from "../lib/chamey-test-stack.js";
 import { GithubOidcStack } from "../lib/github-oidc-stack.js";
 
@@ -55,6 +55,47 @@ describe("ChameyTestStack", () => {
       StorageEncrypted: true,
       EnableIAMDatabaseAuthentication: true,
     });
+  });
+
+  it("allows CloudWatch Logs to use the data KMS key", () => {
+    template.hasResourceProperties("AWS::KMS::Key", {
+      KeyPolicy: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Sid: "AllowCloudWatchLogs",
+            Effect: "Allow",
+            Principal: {
+              Service: "logs.eu-central-1.amazonaws.com",
+            },
+            Action: [
+              "kms:Encrypt*",
+              "kms:Decrypt*",
+              "kms:ReEncrypt*",
+              "kms:GenerateDataKey*",
+              "kms:Describe*",
+            ],
+            Resource: "*",
+            Condition: {
+              ArnLike: {
+                "kms:EncryptionContext:aws:logs:arn":
+                  "arn:aws:logs:eu-central-1:111111111111:log-group:*",
+              },
+            },
+          }),
+        ]),
+      },
+    });
+  });
+
+  it("destroys the test data key instead of retaining it", () => {
+    template.hasResource("AWS::KMS::Key", {
+      DeletionPolicy: "Delete",
+      UpdateReplacePolicy: "Delete",
+      Properties: {
+        PendingWindowInDays: 7,
+      },
+    });
+    template.resourceCountIs("AWS::KMS::Alias", 0);
   });
 });
 

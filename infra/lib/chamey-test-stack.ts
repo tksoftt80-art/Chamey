@@ -6,6 +6,7 @@ import * as budgets from "aws-cdk-lib/aws-budgets";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
+import * as iam from "aws-cdk-lib/aws-iam";
 import * as kms from "aws-cdk-lib/aws-kms";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as lambdaNodejs from "aws-cdk-lib/aws-lambda-nodejs";
@@ -31,11 +32,33 @@ export class ChameyTestStack extends cdk.Stack {
     super(scope, id, props);
 
     const dataKey = new kms.Key(this, "DataKey", {
-      alias: "alias/chamey-test-data",
       enableKeyRotation: true,
       description: "Chamey test data encryption key",
-      removalPolicy: cdk.RemovalPolicy.RETAIN,
+      // Test is non-prod: destroy the key on rollback/delete. The alias is omitted
+      // so a leftover alias/chamey-test-data from a RETAIN rollback cannot block retry.
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      pendingWindow: cdk.Duration.days(7),
     });
+
+    dataKey.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: "AllowCloudWatchLogs",
+        principals: [new iam.ServicePrincipal(`logs.${this.region}.amazonaws.com`)],
+        actions: [
+          "kms:Encrypt*",
+          "kms:Decrypt*",
+          "kms:ReEncrypt*",
+          "kms:GenerateDataKey*",
+          "kms:Describe*",
+        ],
+        resources: ["*"],
+        conditions: {
+          ArnLike: {
+            "kms:EncryptionContext:aws:logs:arn": `arn:aws:logs:${this.region}:${this.account}:log-group:*`,
+          },
+        },
+      }),
+    );
 
     const vpc = new ec2.Vpc(this, "Vpc", {
       ipAddresses: ec2.IpAddresses.cidr("10.40.0.0/16"),
@@ -121,11 +144,13 @@ export class ChameyTestStack extends cdk.Stack {
       encryptionKey: dataKey,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
+    healthLogs.node.addDependency(dataKey);
     const configLogs = new logs.LogGroup(this, "ConfigLogs", {
       retention: logs.RetentionDays.ONE_MONTH,
       encryptionKey: dataKey,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
+    configLogs.node.addDependency(dataKey);
 
     const healthFn = new lambdaNodejs.NodejsFunction(this, "HealthFn", {
       functionName: "chamey-test-health",
@@ -161,6 +186,7 @@ export class ChameyTestStack extends cdk.Stack {
       encryptionKey: dataKey,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
+    apiLogs.node.addDependency(dataKey);
 
     const api = new apigateway.RestApi(this, "Api", {
       restApiName: "chamey-test",
