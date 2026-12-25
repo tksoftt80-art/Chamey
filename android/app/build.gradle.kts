@@ -19,8 +19,8 @@ android {
         applicationId = "app.chamey.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.3.3"
+        versionCode = 8
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "CHAMEY_API_BASE_URL", "\"${chameyApiBaseUrl.replace("\"", "")}\"")
         buildConfigField("String", "CHAMEY_APPLICATION_ID", "\"app.chamey.android\"")

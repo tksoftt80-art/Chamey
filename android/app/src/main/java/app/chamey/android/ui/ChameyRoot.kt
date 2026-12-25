@@ -51,6 +51,7 @@ import app.chamey.android.ui.screens.SplashUiState
 import app.chamey.android.ui.screens.UploadProgressScreen
 import app.chamey.android.ui.screens.VerifyEmailScreen
 import app.chamey.android.ui.screens.WelcomeScreen
+import app.chamey.android.designsystem.catalog.DesignSystemCatalogScreen
 import app.chamey.android.upload.UploadWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -82,6 +83,7 @@ private sealed class Destination {
     data class Sound(val config: RemoteConfig, val user: SessionUser, val soundId: String) : Destination()
     data class Favorites(val config: RemoteConfig, val user: SessionUser) : Destination()
     data class Settings(val config: RemoteConfig, val user: SessionUser) : Destination()
+    data class Catalog(val config: RemoteConfig, val user: SessionUser) : Destination()
 }
 
 @Composable
@@ -337,7 +339,46 @@ fun ChameyRoot(
                     }
                 },
                 onBack = { destination = Destination.Home(current.config, current.user) },
+                onOpenCatalog = if (BuildConfig.DEBUG) {
+                    { destination = Destination.Catalog(current.config, current.user) }
+                } else {
+                    null
+                },
             )
+            is Destination.Catalog -> {
+                if (BuildConfig.DEBUG) {
+                    DesignSystemCatalogScreen(
+                        onBack = { destination = Destination.Settings(current.config, current.user) },
+                    )
+                } else {
+                    MainShell(
+                        user = current.user,
+                        token = sessionStore.tokens()?.idToken.orEmpty(),
+                        localeTag = localeTag,
+                        uploadEnabled = current.config.uploadEnabled,
+                        loggingOut = loggingOut,
+                        onCreate = { destination = Destination.Create(current.config, current.user) },
+                        onDrafts = { destination = Destination.Drafts(current.config, current.user) },
+                        onFavorites = { destination = Destination.Favorites(current.config, current.user) },
+                        onOpenVideo = { video -> destination = Destination.Player(current.config, current.user, video) },
+                        onSettings = { destination = Destination.Settings(current.config, current.user) },
+                        onLogout = {
+                            loggingOut = true
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    val tokens = sessionStore.tokens()
+                                    if (tokens != null) {
+                                        runCatching { ChameyApi(localeTag = localeTag).logout(tokens.accessToken) }
+                                    }
+                                    sessionStore.clear()
+                                }
+                                loggingOut = false
+                                destination = Destination.Welcome(current.config)
+                            }
+                        },
+                    )
+                }
+            }
         }
     }
 }

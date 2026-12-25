@@ -28,6 +28,7 @@ Acest folder conține specificația de produs și tehnică pentru **Chamey**, ap
 | [09-country-compliance.md](./09-country-compliance.md) | Vârstă, privacy, taxe, KYC, AML, sancțiuni și payout pe țară |
 | [10-tiktok-parity-matrix.md](./10-tiktok-parity-matrix.md) | Paritate cu funcțiile publice TikTok, nume Chamey, etape, limite de lansare |
 | [11-etapa-1-aws-access.md](./11-etapa-1-aws-access.md) | Pașii de acces AWS sigur pentru mediul `test` (OIDC, fără chei statice) |
+| [13-design-system-2.0.md](./13-design-system-2.0.md) | Etapa 4: audit UI, identitate Chamey Nocturne, token-uri, componente, catalog intern |
 
 ## Viziune produs
 
