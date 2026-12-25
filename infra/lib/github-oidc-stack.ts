@@ -1,7 +1,21 @@
 import * as cdk from "aws-cdk-lib";
 import * as iam from "aws-cdk-lib/aws-iam";
 import type { Construct } from "constructs";
-import { GITHUB_OWNER, GITHUB_REPO } from "./stage1-config.js";
+import {
+  GITHUB_OWNER,
+  GITHUB_OWNER_ID,
+  GITHUB_REPO,
+  GITHUB_REPO_ID,
+} from "./stage1-config.js";
+
+function githubSubjects(repoPrefix: string): string[] {
+  return [
+    `${repoPrefix}:ref:refs/heads/main`,
+    `${repoPrefix}:ref:refs/heads/cursor/*`,
+    `${repoPrefix}:environment:test`,
+    `${repoPrefix}:pull_request`,
+  ];
+}
 
 /**
  * One-time bootstrap stack. Deploy with the account owner's IAM Identity Center
@@ -24,10 +38,10 @@ export class GithubOidcStack extends cdk.Stack {
         },
         StringLike: {
           "token.actions.githubusercontent.com:sub": [
-            `repo:${GITHUB_OWNER}/${GITHUB_REPO}:ref:refs/heads/main`,
-            `repo:${GITHUB_OWNER}/${GITHUB_REPO}:ref:refs/heads/cursor/chamey-etapa-1-foundation-6c88`,
-            `repo:${GITHUB_OWNER}/${GITHUB_REPO}:environment:test`,
-            `repo:${GITHUB_OWNER}/${GITHUB_REPO}:pull_request`,
+            ...githubSubjects(`repo:${GITHUB_OWNER}/${GITHUB_REPO}`),
+            ...githubSubjects(
+              `repo:${GITHUB_OWNER}@${GITHUB_OWNER_ID}/${GITHUB_REPO}@${GITHUB_REPO_ID}`,
+            ),
           ],
         },
       }),

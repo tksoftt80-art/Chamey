@@ -2,6 +2,8 @@ export const CHAMEY_REGION = "eu-central-1";
 export const APPLICATION_ID = "app.chamey.android";
 export const GITHUB_OWNER = "tksoftt80-art";
 export const GITHUB_REPO = "Chamey";
+export const GITHUB_OWNER_ID = "373333432";
+export const GITHUB_REPO_ID = "1510754084";
 
 export const STAGE1_LAMBDA_ENV: Record<string, string> = {
   CHAMEY_MIN_APP_VERSION: "0.1.0",

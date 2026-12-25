@@ -162,5 +162,30 @@ describe("GithubOidcStack", () => {
     template.hasResourceProperties("AWS::IAM::Role", {
       RoleName: "chamey-github-test-deploy",
     });
+    const roles = template.findResources("AWS::IAM::Role", {
+      Properties: { RoleName: "chamey-github-test-deploy" },
+    });
+    const role = Object.values(roles)[0] as {
+      Properties: {
+        AssumeRolePolicyDocument: {
+          Statement: Array<{
+            Condition?: { StringLike?: { "token.actions.githubusercontent.com:sub"?: string[] } };
+          }>;
+        };
+      };
+    };
+    const subjects =
+      role.Properties.AssumeRolePolicyDocument.Statement[0]?.Condition?.StringLike?.[
+        "token.actions.githubusercontent.com:sub"
+      ] ?? [];
+    assert.equal(subjects.includes("repo:tksoftt80-art/Chamey:environment:test"), true);
+    assert.equal(
+      subjects.includes("repo:tksoftt80-art@373333432/Chamey@1510754084:environment:test"),
+      true,
+    );
+    assert.equal(
+      subjects.includes("repo:tksoftt80-art@373333432/Chamey@1510754084:ref:refs/heads/cursor/*"),
+      true,
+    );
   });
 });
