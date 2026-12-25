@@ -20,9 +20,13 @@ describe("ChameyTestStack", () => {
   it("creates Cognito, API Gateway, Lambda, Aurora and budgets", () => {
     template.resourceCountIs("AWS::Cognito::UserPool", 1);
     template.resourceCountIs("AWS::ApiGateway::RestApi", 1);
-    template.resourceCountIs("AWS::Lambda::Function", 2);
     template.resourceCountIs("AWS::RDS::DBCluster", 1);
     template.resourceCountIs("AWS::Budgets::Budget", 3);
+    template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "chamey-test-health" });
+    template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "chamey-test-config" });
+    template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "chamey-test-auth" });
+    template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "chamey-test-me" });
+    template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "chamey-test-migrate" });
   });
 
   it("exposes GET /v1/health and GET /v1/config", () => {
@@ -38,7 +42,7 @@ describe("ChameyTestStack", () => {
     );
     assert.equal(pathParts.includes("v1"), false);
 
-    for (const pathPart of ["health", "config"]) {
+    for (const pathPart of ["health", "config", "auth", "me"]) {
       const match = Object.values(resources).find(
         (resource) => (resource.Properties as { PathPart?: string }).PathPart === pathPart,
       );
@@ -48,6 +52,33 @@ describe("ChameyTestStack", () => {
     }
 
     template.hasResourceProperties("AWS::ApiGateway::Stage", { StageName: "v1" });
+
+    const authResources = Object.values(resources).filter((resource) => {
+      const pathPart = (resource.Properties as { PathPart?: string }).PathPart;
+      return [
+        "signup",
+        "verify-email",
+        "resend-verification",
+        "login",
+        "refresh",
+        "logout",
+        "forgot-password",
+        "reset-password",
+      ].includes(pathPart ?? "");
+    });
+    assert.equal(authResources.length, 8);
+  });
+
+  it("keeps isolated VPC Lambdas reachable to Cognito without a NAT gateway", () => {
+    template.resourceCountIs("AWS::EC2::NatGateway", 0);
+    template.resourceCountIs("AWS::EC2::VPCEndpoint", 3);
+    template.hasResourceProperties("AWS::Lambda::Function", {
+      FunctionName: "chamey-test-auth",
+      VpcConfig: Match.objectLike({
+        SubnetIds: Match.anyValue(),
+        SecurityGroupIds: Match.anyValue(),
+      }),
+    });
   });
 
   it("configures monthly budget thresholds at 100, 300 and 500 USD", () => {
@@ -131,5 +162,30 @@ describe("GithubOidcStack", () => {
     template.hasResourceProperties("AWS::IAM::Role", {
       RoleName: "chamey-github-test-deploy",
     });
+    const roles = template.findResources("AWS::IAM::Role", {
+      Properties: { RoleName: "chamey-github-test-deploy" },
+    });
+    const role = Object.values(roles)[0] as {
+      Properties: {
+        AssumeRolePolicyDocument: {
+          Statement: Array<{
+            Condition?: { StringLike?: { "token.actions.githubusercontent.com:sub"?: string[] } };
+          }>;
+        };
+      };
+    };
+    const subjects =
+      role.Properties.AssumeRolePolicyDocument.Statement[0]?.Condition?.StringLike?.[
+        "token.actions.githubusercontent.com:sub"
+      ] ?? [];
+    assert.equal(subjects.includes("repo:tksoftt80-art/Chamey:environment:test"), true);
+    assert.equal(
+      subjects.includes("repo:tksoftt80-art@373333432/Chamey@1510754084:environment:test"),
+      true,
+    );
+    assert.equal(
+      subjects.includes("repo:tksoftt80-art@373333432/Chamey@1510754084:ref:refs/heads/cursor/*"),
+      true,
+    );
   });
 });

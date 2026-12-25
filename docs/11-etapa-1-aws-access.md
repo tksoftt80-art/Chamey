@@ -62,6 +62,10 @@ Stack-ul creează:
 - identity provider `token.actions.githubusercontent.com`
 - rolul `chamey-github-test-deploy`
 
+Repository-ul a fost creat după 15 iulie 2026, deci token-ul OIDC GitHub folosește subject immutable:
+`repo:tksoftt80-art@373333432/Chamey@1510754084:environment:test`.
+Dacă rolul a fost creat cu subject-ul vechi `repo:tksoftt80-art/Chamey:...`, redeploy `ChameyGithubOidcStack` din sesiunea owner, apoi re-rulează deploy-ul.
+
 La final, CDK afișează `GithubTestRoleArn`. Acela este ARN-ul rolului, nu o cheie secretă. Totuși, pune-l doar în GitHub Secrets, nu în repo.
 
 ### 6. Adaugă secretul și variabilele în GitHub

@@ -5,6 +5,7 @@ import * as apigateway from "aws-cdk-lib/aws-apigateway";
 import * as budgets from "aws-cdk-lib/aws-budgets";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import * as cognito from "aws-cdk-lib/aws-cognito";
+import * as cr from "aws-cdk-lib/custom-resources";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as kms from "aws-cdk-lib/aws-kms";
@@ -139,6 +140,38 @@ export class ChameyTestStack extends cdk.Stack {
       enableTokenRevocation: true,
     });
 
+    // Stage 1 VPC has only isolated subnets and natGateways: 0. Interface
+    // endpoints keep Cognito, Secrets Manager and KMS reachable from VPC Lambdas
+    // without replacing the existing VPC or Aurora cluster.
+    const lambdaSg = new ec2.SecurityGroup(this, "AuthLambdaSg", {
+      vpc,
+      description: "Chamey test auth Lambdas",
+      allowAllOutbound: true,
+    });
+    dbSecurityGroup.addIngressRule(lambdaSg, ec2.Port.tcp(5432), "Auth Lambdas to Aurora");
+
+    const endpointSg = new ec2.SecurityGroup(this, "VpcEndpointSg", {
+      vpc,
+      description: "Chamey test VPC interface endpoints",
+      allowAllOutbound: true,
+    });
+    endpointSg.addIngressRule(lambdaSg, ec2.Port.tcp(443), "HTTPS from auth Lambdas");
+
+    const isolatedSubnets = { subnetType: ec2.SubnetType.PRIVATE_ISOLATED };
+    for (const [id, service] of [
+      ["CognitoIdpEndpoint", ec2.InterfaceVpcEndpointAwsService.COGNITO_IDP],
+      ["SecretsManagerEndpoint", ec2.InterfaceVpcEndpointAwsService.SECRETS_MANAGER],
+      ["KmsEndpoint", ec2.InterfaceVpcEndpointAwsService.KMS],
+    ] as const) {
+      new ec2.InterfaceVpcEndpoint(this, id, {
+        vpc,
+        service,
+        subnets: isolatedSubnets,
+        securityGroups: [endpointSg],
+        privateDnsEnabled: true,
+      });
+    }
+
     const healthLogs = new logs.LogGroup(this, "HealthLogs", {
       retention: logs.RetentionDays.ONE_MONTH,
       encryptionKey: dataKey,
@@ -181,6 +214,108 @@ export class ChameyTestStack extends cdk.Stack {
       bundling: { minify: true, sourceMap: true, target: "node22" },
     });
 
+    const authLogs = new logs.LogGroup(this, "AuthLogs", {
+      retention: logs.RetentionDays.ONE_MONTH,
+      encryptionKey: dataKey,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+    authLogs.node.addDependency(dataKey);
+    const meLogs = new logs.LogGroup(this, "MeLogs", {
+      retention: logs.RetentionDays.ONE_MONTH,
+      encryptionKey: dataKey,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+    meLogs.node.addDependency(dataKey);
+    const migrateLogs = new logs.LogGroup(this, "MigrateLogs", {
+      retention: logs.RetentionDays.ONE_MONTH,
+      encryptionKey: dataKey,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+    migrateLogs.node.addDependency(dataKey);
+
+    const dbEnv = {
+      AURORA_SECRET_ARN: aurora.secret?.secretArn ?? "",
+      COGNITO_USER_POOL_ID: userPool.userPoolId,
+      COGNITO_CLIENT_ID: userPoolClient.userPoolClientId,
+      CHAMEY_RDS_CA_PATH: "/var/task/rds-global-bundle.pem",
+    };
+
+    const vpcLambdaProps = {
+      runtime: lambda.Runtime.NODEJS_22_X,
+      handler: "handler" as const,
+      projectRoot: path.join(currentDir, "../.."),
+      depsLockFilePath: path.join(currentDir, "../../backend/package-lock.json"),
+      timeout: cdk.Duration.seconds(20),
+      memorySize: 512,
+      tracing: lambda.Tracing.ACTIVE,
+      vpc,
+      vpcSubnets: isolatedSubnets,
+      securityGroups: [lambdaSg],
+      environment: dbEnv,
+      bundling: {
+        minify: true,
+        sourceMap: true,
+        target: "node22",
+        commandHooks: {
+          beforeBundling(): string[] {
+            return [];
+          },
+          beforeInstall(): string[] {
+            return [];
+          },
+          afterBundling(_inputDir: string, outputDir: string): string[] {
+            return [
+              `cp ${path.join(currentDir, "../../backend/certs/rds-global-bundle.pem")} ${outputDir}/rds-global-bundle.pem`,
+            ];
+          },
+        },
+      },
+    };
+
+    const authFn = new lambdaNodejs.NodejsFunction(this, "AuthFn", {
+      ...vpcLambdaProps,
+      functionName: "chamey-test-auth",
+      entry: path.join(currentDir, "../../backend/src/handlers/auth.ts"),
+      logGroup: authLogs,
+    });
+    const meFn = new lambdaNodejs.NodejsFunction(this, "MeFn", {
+      ...vpcLambdaProps,
+      functionName: "chamey-test-me",
+      entry: path.join(currentDir, "../../backend/src/handlers/me.ts"),
+      logGroup: meLogs,
+    });
+    const migrateFn = new lambdaNodejs.NodejsFunction(this, "MigrateFn", {
+      ...vpcLambdaProps,
+      functionName: "chamey-test-migrate",
+      entry: path.join(currentDir, "../../backend/src/handlers/migrate.ts"),
+      timeout: cdk.Duration.minutes(2),
+      logGroup: migrateLogs,
+    });
+
+    aurora.secret?.grantRead(authFn);
+    aurora.secret?.grantRead(meFn);
+    aurora.secret?.grantRead(migrateFn);
+    dataKey.grantDecrypt(authFn);
+    dataKey.grantDecrypt(meFn);
+    dataKey.grantDecrypt(migrateFn);
+
+    authFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: [
+          "cognito-idp:SignUp",
+          "cognito-idp:ConfirmSignUp",
+          "cognito-idp:ResendConfirmationCode",
+          "cognito-idp:InitiateAuth",
+          "cognito-idp:ForgotPassword",
+          "cognito-idp:ConfirmForgotPassword",
+          "cognito-idp:GlobalSignOut",
+          "cognito-idp:AdminUserGlobalSignOut",
+          "cognito-idp:AdminDeleteUser",
+        ],
+        resources: [userPool.userPoolArn],
+      }),
+    );
+
     const apiLogs = new logs.LogGroup(this, "ApiAccessLogs", {
       retention: logs.RetentionDays.ONE_MONTH,
       encryptionKey: dataKey,
@@ -203,7 +338,7 @@ export class ChameyTestStack extends cdk.Stack {
       },
       defaultCorsPreflightOptions: {
         allowOrigins: apigateway.Cors.ALL_ORIGINS,
-        allowMethods: ["GET", "OPTIONS"],
+        allowMethods: ["GET", "POST", "OPTIONS"],
         allowHeaders: [
           "Authorization",
           "Content-Type",
@@ -218,6 +353,45 @@ export class ChameyTestStack extends cdk.Stack {
 
     api.root.addResource("health").addMethod("GET", new apigateway.LambdaIntegration(healthFn));
     api.root.addResource("config").addMethod("GET", new apigateway.LambdaIntegration(configFn));
+
+    const authorizer = new apigateway.CognitoUserPoolsAuthorizer(this, "CognitoAuthorizer", {
+      cognitoUserPools: [userPool],
+      authorizerName: "chamey-test-cognito",
+      identitySource: "method.request.header.Authorization",
+    });
+
+    const auth = api.root.addResource("auth");
+    const authIntegration = new apigateway.LambdaIntegration(authFn);
+    for (const route of [
+      "signup",
+      "verify-email",
+      "resend-verification",
+      "login",
+      "refresh",
+      "forgot-password",
+      "reset-password",
+    ]) {
+      auth.addResource(route).addMethod("POST", authIntegration);
+    }
+    auth.addResource("logout").addMethod("POST", authIntegration);
+    api.root.addResource("me").addMethod("GET", new apigateway.LambdaIntegration(meFn), {
+      authorizer,
+      authorizationType: apigateway.AuthorizationType.COGNITO,
+    });
+
+    const migrateProvider = new cr.Provider(this, "Stage2MigrateProvider", {
+      onEventHandler: migrateFn,
+      logGroup: migrateLogs,
+    });
+    const migration = new cdk.CustomResource(this, "Stage2Schema", {
+      serviceToken: migrateProvider.serviceToken,
+      properties: {
+        migrationId: "002_stage2_identity",
+        deployedAt: "stage2",
+      },
+    });
+    migration.node.addDependency(aurora);
+    migration.node.addDependency(migrateFn);
 
     new ssm.StringParameter(this, "ApiUrlParam", {
       parameterName: "/chamey/test/api-url",

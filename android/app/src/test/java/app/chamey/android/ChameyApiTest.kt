@@ -38,13 +38,14 @@ class ChameyApiTest {
                     "applicationId": "app.chamey.android",
                     "locales": { "enabled": ["en", "ro"], "fallback": "en" },
                     "featureFlags": {
-                      "accounts": false,
+                      "accounts": true,
                       "feed": false,
                       "upload": false,
                       "live": false,
                       "wallet": false,
                       "maintenance": false
-                    }
+                    },
+                    "legal": { "termsVersion": "2026-12-01", "privacyVersion": "2026-12-01" }
                   },
                   "meta": { "requestId": "2" }
                 }
@@ -55,7 +56,7 @@ class ChameyApiTest {
         val api = ChameyApi(
             baseUrl = server.url("/v1/").toString(),
             localeTag = "ro",
-            appVersion = "0.1.0",
+            appVersion = "0.2.0",
         )
         val health = api.health()
         val config = api.config()

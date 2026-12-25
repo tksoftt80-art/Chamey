@@ -53,10 +53,33 @@ jobs:
       - name: Lint and unit tests
         run: ./gradlew --no-daemon lintDebug testDebugUnitTest
 
+      - name: Prepare persistent test keystore
+        env:
+          CHAMEY_TEST_KEYSTORE_BASE64: ${{ secrets.CHAMEY_TEST_KEYSTORE_BASE64 }}
+          CHAMEY_TEST_KEYSTORE_PASSWORD: ${{ secrets.CHAMEY_TEST_KEYSTORE_PASSWORD }}
+          CHAMEY_TEST_KEY_ALIAS: ${{ secrets.CHAMEY_TEST_KEY_ALIAS }}
+          CHAMEY_TEST_KEY_PASSWORD: ${{ secrets.CHAMEY_TEST_KEY_PASSWORD }}
+        run: |
+          if [ -n "$CHAMEY_TEST_KEYSTORE_BASE64" ] && [ -n "$CHAMEY_TEST_KEYSTORE_PASSWORD" ] && [ -n "$CHAMEY_TEST_KEY_ALIAS" ] && [ -n "$CHAMEY_TEST_KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/chamey-test.keystore"
+            echo "$CHAMEY_TEST_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "CHAMEY_TEST_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "Using persistent Chamey test signing key from secrets."
+          else
+            echo "Persistent test signing secrets are not set; using the default Android debug keystore."
+          fi
+
       - name: Assemble installable debug APK
         env:
           CHAMEY_API_BASE_URL: ${{ vars.CHAMEY_API_BASE_URL }}
+          CHAMEY_TEST_KEYSTORE_PASSWORD: ${{ secrets.CHAMEY_TEST_KEYSTORE_PASSWORD }}
+          CHAMEY_TEST_KEY_ALIAS: ${{ secrets.CHAMEY_TEST_KEY_ALIAS }}
+          CHAMEY_TEST_KEY_PASSWORD: ${{ secrets.CHAMEY_TEST_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleDebug -PchameyApiBaseUrl="${CHAMEY_API_BASE_URL}"
+
+      - name: Delete temporary test keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/chamey-test.keystore"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

@@ -18,11 +18,32 @@ android {
         applicationId = "app.chamey.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "CHAMEY_API_BASE_URL", "\"${chameyApiBaseUrl.replace("\"", "")}\"")
         buildConfigField("String", "CHAMEY_APPLICATION_ID", "\"app.chamey.android\"")
+    }
+
+    val testKeystorePath = System.getenv("CHAMEY_TEST_KEYSTORE_PATH")?.trim().orEmpty()
+    val testKeystorePassword = System.getenv("CHAMEY_TEST_KEYSTORE_PASSWORD")?.trim().orEmpty()
+    val testKeyAlias = System.getenv("CHAMEY_TEST_KEY_ALIAS")?.trim().orEmpty()
+    val testKeyPassword = System.getenv("CHAMEY_TEST_KEY_PASSWORD")?.trim().orEmpty()
+    val usePersistentTestKey =
+        testKeystorePath.isNotEmpty() &&
+            testKeystorePassword.isNotEmpty() &&
+            testKeyAlias.isNotEmpty() &&
+            testKeyPassword.isNotEmpty()
+
+    signingConfigs {
+        if (usePersistentTestKey) {
+            getByName("debug") {
+                storeFile = file(testKeystorePath)
+                storePassword = testKeystorePassword
+                keyAlias = testKeyAlias
+                keyPassword = testKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -30,6 +51,9 @@ android {
             isDebuggable = true
             applicationIdSuffix = ""
             versionNameSuffix = ""
+            if (usePersistentTestKey) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
         release {
             isMinifyEnabled = true
@@ -83,6 +107,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
