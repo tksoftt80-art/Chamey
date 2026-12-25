@@ -81,7 +81,7 @@ export class ChameyTestStack extends cdk.Stack {
 
     const aurora = new rds.DatabaseCluster(this, "Aurora", {
       engine: rds.DatabaseClusterEngine.auroraPostgres({
-        version: rds.AuroraPostgresEngineVersion.VER_16_4,
+        version: rds.AuroraPostgresEngineVersion.of("16.16", "16"),
       }),
       credentials: rds.Credentials.fromGeneratedSecret("chamey_admin", {
         encryptionKey: dataKey,

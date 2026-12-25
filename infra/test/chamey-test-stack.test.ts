@@ -52,6 +52,8 @@ describe("ChameyTestStack", () => {
 
   it("keeps Aurora encrypted and off the public internet", () => {
     template.hasResourceProperties("AWS::RDS::DBCluster", {
+      Engine: "aurora-postgresql",
+      EngineVersion: "16.16",
       StorageEncrypted: true,
       EnableIAMDatabaseAuthentication: true,
     });
