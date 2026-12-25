@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.chamey.android.BuildConfig
 import app.chamey.android.R
 import app.chamey.android.ThemeMode
 import app.chamey.android.data.SessionUser
@@ -40,6 +41,7 @@ fun SettingsScreen(
     onLegal: (String) -> Unit,
     onLogout: () -> Unit,
     onBack: () -> Unit,
+    onOpenCatalog: (() -> Unit)? = null,
 ) {
     val colors = ChameyThemeTokens.colors
     var query by remember { mutableStateOf("") }
@@ -89,6 +91,17 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         ChameyButton(stringResource(R.string.action_back), onBack, Modifier.fillMaxWidth(), ChameyButtonVariant.Ghost)
+        if (BuildConfig.DEBUG && onOpenCatalog != null) {
+            Text(
+                text = stringResource(R.string.debug_design_catalog),
+                style = ChameyTypography.small,
+                color = colors.textMuted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenCatalog)
+                    .padding(vertical = 12.dp),
+            )
+        }
     }
 }
 
