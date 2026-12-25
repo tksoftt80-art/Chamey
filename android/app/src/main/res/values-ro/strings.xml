@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chamey</string>
+    <string name="splash_loading">Pornim Chamey</string>
+    <string name="splash_retry">Reîncearcă</string>
+    <string name="splash_offline_title">Fără conexiune</string>
+    <string name="splash_offline_body">Chamey are nevoie de rețea ca să încarce configurația.</string>
+    <string name="splash_error_title">Nu am putut porni Chamey</string>
+    <string name="splash_error_body">Configurația nu a putut fi încărcată. Reîncearcă.</string>
+    <string name="splash_unconfigured_title">API-ul nu este configurat</string>
+    <string name="splash_unconfigured_body">Acest build nu are încă adresa API de test. Fă deploy pe mediul AWS de test, apoi reconstruiește APK-ul cu CHAMEY_API_BASE_URL.</string>
+    <string name="splash_maintenance_title">Chamey este în mentenanță</string>
+    <string name="splash_maintenance_body">Te rugăm să încerci mai târziu.</string>
+    <string name="splash_update_title">Actualizare obligatorie</string>
+    <string name="splash_update_body">Instalează un build Chamey mai nou ca să continui.</string>
+    <string name="welcome_slogan">Video scurt, în lumina ta.</string>
+    <string name="welcome_create_account">Creează cont</string>
+    <string name="welcome_sign_in">Autentificare</string>
+    <string name="welcome_guest">Continuă ca vizitator</string>
+    <string name="welcome_terms">Termeni</string>
+    <string name="welcome_privacy">Confidențialitate</string>
+    <string name="welcome_cookies">Cookie-uri</string>
+    <string name="welcome_language">Limbă</string>
+    <string name="welcome_language_en">English</string>
+    <string name="welcome_language_ro">Română</string>
+    <string name="gate_accounts_title">Conturile nu sunt deschise încă</string>
+    <string name="gate_accounts_body">Crearea de cont și autentificarea încep în etapa următoare, după aprobare. Acest build de fundație verifică doar pornirea, limba și configurația remote.</string>
+    <string name="gate_guest_title">Navigarea ca vizitator nu este deschisă încă</string>
+    <string name="gate_guest_body">Feed-ul public se livrează într-o etapă ulterioară. Aici nu sunt afișate clipuri de exemplu.</string>
+    <string name="legal_unpublished_title">Document nepublicat</string>
+    <string name="legal_unpublished_body">Textul legal pentru acest document nu este publicat încă. Va fi adăugat înainte de lansarea publică.</string>
+    <string name="action_back">Înapoi</string>
+    <string name="cd_logo">Logo Chamey</string>
+</resources>

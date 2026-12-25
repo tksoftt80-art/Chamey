@@ -1,6 +1,6 @@
 # Chamey — Documentație Etapa 0
 
-Acest folder conține specificația de produs și tehnică pentru **Chamey**, aplicație mobilă Android de video scurt. Documentele de aici sunt sursa de adevăr pentru Etapa 1 și etapele următoare. Nu există încă implementare de aplicație, backend sau infrastructură.
+Acest folder conține specificația de produs și tehnică pentru **Chamey**, aplicație mobilă Android de video scurt. Documentele de aici sunt sursa de adevăr pentru Etapa 1 și etapele următoare. Etapa 1 a început după „Aprobat”; implementarea stă în `android/`, `backend/` și `infra/`.
 
 ## Cum se citesc documentele
 
@@ -27,6 +27,7 @@ Acest folder conține specificația de produs și tehnică pentru **Chamey**, ap
 | [08-open-questions.md](./08-open-questions.md) | Decizii confirmate și întrebări rămase deschise |
 | [09-country-compliance.md](./09-country-compliance.md) | Vârstă, privacy, taxe, KYC, AML, sancțiuni și payout pe țară |
 | [10-tiktok-parity-matrix.md](./10-tiktok-parity-matrix.md) | Paritate cu funcțiile publice TikTok, nume Chamey, etape, limite de lansare |
+| [11-etapa-1-aws-access.md](./11-etapa-1-aws-access.md) | Pașii de acces AWS sigur pentru mediul `test` (OIDC, fără chei statice) |
 
 ## Viziune produs
 
@@ -123,4 +124,5 @@ Regiunea principală AWS: **eu-central-1 (Frankfurt)**. Livrarea media: **CloudF
 | Întrebări deschise | Actualizat — deciziile 2–4 și 7–10 confirmate; domeniul rămâne de confirmat; 5–6 sunt launch blockers |
 | Compliance pe țări | Livrat în Etapa 0 |
 | Matrice paritate TikTok | Livrat în Etapa 0 |
-| Poartă Etapa 1 | Blocat până proprietarul scrie explicit „Aprobat” |
+| Poartă Etapa 1 | Aprobat — Etapa 1 în implementare |
+| Etapa 2 | Neîncepută; așteaptă aprobarea proprietarului |

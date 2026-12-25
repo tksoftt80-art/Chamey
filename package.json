@@ -1,0 +1,8 @@
+{
+  "name": "chamey",
+  "private": true,
+  "description": "Chamey monorepo root. Used by CDK NodejsFunction bundling.",
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  }
+}

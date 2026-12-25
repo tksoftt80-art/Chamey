@@ -1,0 +1,24 @@
+{
+  "name": "@chamey/infra",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Chamey AWS CDK TypeScript infrastructure",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json --noEmit && node --import tsx --test test/**/*.test.ts",
+    "synth": "cdk synth -c env=test",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "aws-cdk": "^2.177.0",
+    "esbuild": "0.25.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.177.0",
+    "constructs": "^10.4.2"
+  }
+}

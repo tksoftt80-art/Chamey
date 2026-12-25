@@ -1,0 +1,116 @@
+name: Deploy AWS test
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the test stack to AWS eu-central-1
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: eu-central-1
+  CDK_DEFAULT_REGION: eu-central-1
+
+jobs:
+  validate:
+    name: Backend tests and CDK synth
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            infra/package-lock.json
+
+      - name: Install root bundler
+        run: npm ci
+
+      - name: Install backend
+        working-directory: backend
+        run: npm ci
+
+      - name: Test backend
+        working-directory: backend
+        run: npm test
+
+      - name: Install infra
+        working-directory: infra
+        run: npm ci
+
+      - name: Test CDK assertions
+        working-directory: infra
+        run: npm test
+
+      - name: Synthesize test stack
+        working-directory: infra
+        env:
+          AWS_BUDGET_ALERT_EMAIL: ${{ vars.AWS_BUDGET_ALERT_EMAIL }}
+        run: npx cdk synth -c env=test -c budgetAlertEmail="${AWS_BUDGET_ALERT_EMAIL}" --quiet
+
+  deploy:
+    name: Deploy test environment
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Require OIDC role secret
+        env:
+          AWS_TEST_ROLE_ARN: ${{ secrets.AWS_TEST_ROLE_ARN }}
+        run: |
+          if [ -z "$AWS_TEST_ROLE_ARN" ]; then
+            echo "AWS_TEST_ROLE_ARN is not configured. See docs/11-etapa-1-aws-access.md"
+            exit 1
+          fi
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_TEST_ROLE_ARN }}
+          aws-region: eu-central-1
+          role-session-name: chamey-github-test
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            infra/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix backend
+          npm ci --prefix infra
+
+      - name: Deploy Chamey test stack
+        working-directory: infra
+        env:
+          AWS_BUDGET_ALERT_EMAIL: ${{ vars.AWS_BUDGET_ALERT_EMAIL }}
+        run: |
+          if [ -z "$AWS_BUDGET_ALERT_EMAIL" ]; then
+            echo "AWS_BUDGET_ALERT_EMAIL GitHub variable is required for budget alerts"
+            exit 1
+          fi
+          npx cdk deploy ChameyTestStack -c env=test -c budgetAlertEmail="$AWS_BUDGET_ALERT_EMAIL" --require-approval never
