@@ -2,6 +2,7 @@ import type { APIGatewayProxyEvent, APIGatewayProxyResult } from "aws-lambda";
 import { createCognitoPort } from "../auth/cognito.js";
 import { createPgStore } from "../auth/store.js";
 import {
+  AuthFailure,
   forgotPassword,
   login,
   logout,
@@ -12,6 +13,7 @@ import {
   verifyEmail,
   type AuthRuntime,
 } from "../auth/service.js";
+import { cognitoErrorName } from "../auth/cognito.js";
 import { authFailure, authSuccess } from "../http/auth-response.js";
 import { localeFrom, requestIdFrom } from "../http/envelope.js";
 
@@ -80,10 +82,14 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
         };
     }
   } catch (error) {
+    const failure = error instanceof AuthFailure ? error : null;
     console.error("auth_handler_failed", {
       requestId,
       route: key,
       reason: error instanceof Error ? error.name : "unknown",
+      code: failure?.code ?? "INTERNAL",
+      details: (failure?.details ?? []).map((item) => ({ field: item.field, issue: item.issue })),
+      cognitoErrorName: failure?.cognitoErrorName ?? (error instanceof Error ? cognitoErrorName(error) : "unknown"),
     });
     return authFailure(error, requestId, locale);
   }

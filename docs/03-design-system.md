@@ -1,5 +1,18 @@
 # 03 — Design System Chamey
 
+**Obligatoriu pentru toate etapele următoare.** Ecranele noi trebuie să folosească token-urile, componentele și primitivele din acest document și din `android/app/src/main/java/app/chamey/android/ui/`.
+
+## 0. Contract vizual curent (0.3.2)
+
+- Dark implicit: fundal `#0B1411`, suprafață `#14211C`, input `#1A2A23`, verde `#3DDC97`, violet `#6C63E0`, text `#F4FBF7` / `#A8BDB3`, eroare `#FF6B6B`.
+- Light: fundal mint `#F4F8F5`, carduri albe, text pin `#10211B`, accente accesibile.
+- Gradient verde→violet **doar** pe logo, CTA Creează și momente speciale.
+- Plus Jakarta Sans static (Regular/Medium/SemiBold/Bold). Serif Fraunces doar pentru `ChameyLogo`.
+- Scară: Title 28, Subtitle 20, Body 16, Small 13.
+- Grid 8 dp, margini ecran 20 dp, butoane 52 dp / radius 16, input radius 14, card radius 20.
+- Primitive obligatorii: `ChameyBottomBar`, `ChameyVideoOverlayLayout`, `ChameySettingsCardGroup`, `ChameySearchField`, `ChameyStudioMetricCard`, `ChameyWalletBalanceCard`, `ChameyLoadingState`, `ChameyEmptyState`, `ChameyErrorState`, `ChameyOfflineBanner`.
+- Tema Dark / Light / System se persistă local.
+
 Identitate vizuală originală pentru Chamey. Pattern-urile de interacțiune ale video-ului scurt (feed vertical, overlay, gesturi) sunt familiare; paleta, tipografia, formele, iconografia și motion-ul sunt ale Chamey.
 
 Metaforă de brand: **cameleonul** — adaptare, lumină pe suprafețe închise, accente care își schimbă temperatura (jad → ambră → iris), fără a copia estetica alb-negru cu cyan/magenta a altor aplicații de gen.

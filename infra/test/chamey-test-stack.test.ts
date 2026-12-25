@@ -27,6 +27,8 @@ describe("ChameyTestStack", () => {
     template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "chamey-test-auth" });
     template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "chamey-test-me" });
     template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "chamey-test-migrate" });
+    template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "chamey-test-media" });
+    template.hasResourceProperties("AWS::Lambda::Function", { FunctionName: "chamey-test-media-worker" });
   });
 
   it("exposes GET /v1/health and GET /v1/config", () => {
@@ -42,10 +44,11 @@ describe("ChameyTestStack", () => {
     );
     assert.equal(pathParts.includes("v1"), false);
 
-    for (const pathPart of ["health", "config", "auth", "me"]) {
-      const match = Object.values(resources).find(
-        (resource) => (resource.Properties as { PathPart?: string }).PathPart === pathPart,
-      );
+    for (const pathPart of ["health", "config", "auth", "me", "uploads", "videos", "sounds"]) {
+      const match = Object.values(resources).find((resource) => {
+        const props = resource.Properties as { PathPart?: string; ParentId?: { "Fn::GetAtt"?: string[] } };
+        return props.PathPart === pathPart && props.ParentId?.["Fn::GetAtt"]?.[1] === "RootResourceId";
+      });
       assert.ok(match, `missing API resource ${pathPart}`);
       const parentId = (match.Properties as { ParentId?: { "Fn::GetAtt"?: string[] } }).ParentId;
       assert.deepEqual(parentId, { "Fn::GetAtt": [apiLogicalId, "RootResourceId"] });
@@ -71,7 +74,7 @@ describe("ChameyTestStack", () => {
 
   it("keeps isolated VPC Lambdas reachable to Cognito without a NAT gateway", () => {
     template.resourceCountIs("AWS::EC2::NatGateway", 0);
-    template.resourceCountIs("AWS::EC2::VPCEndpoint", 3);
+    template.resourceCountIs("AWS::EC2::VPCEndpoint", 9);
     template.hasResourceProperties("AWS::Lambda::Function", {
       FunctionName: "chamey-test-auth",
       VpcConfig: Match.objectLike({
@@ -135,6 +138,32 @@ describe("ChameyTestStack", () => {
             },
           }),
         ]),
+      },
+    });
+  });
+
+  it("keeps raw uploads private and serves processed media through CloudFront OAC", () => {
+    template.resourceCountIs("AWS::S3::Bucket", 2);
+    template.hasResourceProperties("AWS::S3::Bucket", {
+      PublicAccessBlockConfiguration: {
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      },
+      BucketEncryption: Match.objectLike({
+        ServerSideEncryptionConfiguration: Match.anyValue(),
+      }),
+    });
+    template.resourceCountIs("AWS::CloudFront::Distribution", 1);
+    template.resourceCountIs("AWS::CloudFront::OriginAccessControl", 1);
+    template.hasResourceProperties("AWS::Lambda::Function", {
+      Environment: {
+        Variables: Match.objectLike({
+          CHAMEY_FEATURE_UPLOAD: "true",
+          CHAMEY_FEATURE_ACCOUNTS: "true",
+          CHAMEY_FEATURE_FEED: "false",
+        }),
       },
     });
   });

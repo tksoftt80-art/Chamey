@@ -9,7 +9,7 @@ Monorepo pentru aplicația Android Chamey.
 | [`backend/`](./backend/) | API TypeScript pe AWS Lambda |
 | [`infra/`](./infra/) | AWS CDK TypeScript, mediu `test`, `eu-central-1` |
 
-Etapa curentă: **Etapa 2 — Conturi și autentificare**. Feed, upload, LIVE și portofel nu sunt implementate.
+Etapa curentă: **Etapa 3 — Upload și redare**. Feed, LIVE și portofel nu sunt implementate.
 
 ## Cerințe
 

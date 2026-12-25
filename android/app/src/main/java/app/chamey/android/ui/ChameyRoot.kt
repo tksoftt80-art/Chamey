@@ -20,19 +20,42 @@ import app.chamey.android.data.ChameyApi
 import app.chamey.android.data.RemoteConfig
 import app.chamey.android.data.SessionStore
 import app.chamey.android.data.SessionTokens
+import app.chamey.android.data.DraftStore
+import app.chamey.android.data.LocalDraft
+import app.chamey.android.data.MediaApi
+import app.chamey.android.data.PendingUpload
 import app.chamey.android.data.SessionUser
+import app.chamey.android.data.SoundItem
+import app.chamey.android.data.VideoItem
 import app.chamey.android.data.compareSemver
+import app.chamey.android.media.MediaLimits
+import app.chamey.android.media.VideoProbe
+import app.chamey.android.ui.screens.CameraScreen
+import app.chamey.android.ui.screens.CreateEntryScreen
+import app.chamey.android.ui.screens.DraftsScreen
+import app.chamey.android.ui.screens.EditorScreen
+import app.chamey.android.ui.screens.FavoritesScreen
 import app.chamey.android.ui.screens.ForgotPasswordScreen
 import app.chamey.android.ui.screens.GateScreen
-import app.chamey.android.ui.screens.HomeScreen
 import app.chamey.android.ui.screens.LegalScreen
 import app.chamey.android.ui.screens.LoginScreen
+import app.chamey.android.ui.screens.MainShell
+import app.chamey.android.ui.screens.PlayerScreen
+import app.chamey.android.ui.screens.SettingsScreen
+import app.chamey.android.ThemeMode
 import app.chamey.android.ui.screens.ResetPasswordScreen
 import app.chamey.android.ui.screens.SignupScreen
+import app.chamey.android.ui.screens.SoundScreen
 import app.chamey.android.ui.screens.SplashScreen
 import app.chamey.android.ui.screens.SplashUiState
+import app.chamey.android.ui.screens.UploadProgressScreen
 import app.chamey.android.ui.screens.VerifyEmailScreen
 import app.chamey.android.ui.screens.WelcomeScreen
+import app.chamey.android.upload.UploadWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import java.io.File
 import app.chamey.android.ui.theme.ChameyThemeTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -50,12 +73,23 @@ private sealed class Destination {
     data class Forgot(val config: RemoteConfig) : Destination()
     data class Reset(val config: RemoteConfig, val email: String) : Destination()
     data class Home(val config: RemoteConfig, val user: SessionUser) : Destination()
+    data class Create(val config: RemoteConfig, val user: SessionUser, val soundId: String? = null) : Destination()
+    data class Camera(val config: RemoteConfig, val user: SessionUser, val soundId: String? = null) : Destination()
+    data class Editor(val config: RemoteConfig, val user: SessionUser, val draft: LocalDraft) : Destination()
+    data class Drafts(val config: RemoteConfig, val user: SessionUser) : Destination()
+    data class Uploading(val config: RemoteConfig, val user: SessionUser, val message: String) : Destination()
+    data class Player(val config: RemoteConfig, val user: SessionUser, val video: VideoItem) : Destination()
+    data class Sound(val config: RemoteConfig, val user: SessionUser, val soundId: String) : Destination()
+    data class Favorites(val config: RemoteConfig, val user: SessionUser) : Destination()
+    data class Settings(val config: RemoteConfig, val user: SessionUser) : Destination()
 }
 
 @Composable
 fun ChameyRoot(
     localeTag: String,
+    themeMode: ThemeMode,
     onLocaleChange: (String) -> Unit,
+    onThemeChange: (ThemeMode) -> Unit,
 ) {
     val colors = ChameyThemeTokens.colors
     var destination by remember { mutableStateOf<Destination>(Destination.Splash) }
@@ -179,9 +213,17 @@ fun ChameyRoot(
                 onBack = { destination = Destination.Forgot(current.config) },
                 onReset = { destination = Destination.Login(current.config, context.getString(R.string.reset_success)) },
             )
-            is Destination.Home -> HomeScreen(
+            is Destination.Home -> MainShell(
                 user = current.user,
+                token = sessionStore.tokens()?.idToken.orEmpty(),
+                localeTag = localeTag,
+                uploadEnabled = current.config.uploadEnabled,
                 loggingOut = loggingOut,
+                onCreate = { destination = Destination.Create(current.config, current.user) },
+                onDrafts = { destination = Destination.Drafts(current.config, current.user) },
+                onFavorites = { destination = Destination.Favorites(current.config, current.user) },
+                onOpenVideo = { video -> destination = Destination.Player(current.config, current.user, video) },
+                onSettings = { destination = Destination.Settings(current.config, current.user) },
                 onLogout = {
                     loggingOut = true
                     scope.launch {
@@ -197,8 +239,155 @@ fun ChameyRoot(
                     }
                 },
             )
+            is Destination.Create -> CreateEntryScreen(
+                onCamera = { destination = Destination.Camera(current.config, current.user, current.soundId) },
+                onImported = { draft ->
+                    DraftStore(context).saveDraft(draft)
+                    destination = Destination.Editor(current.config, current.user, draft)
+                },
+                onDrafts = { destination = Destination.Drafts(current.config, current.user) },
+                onBack = { destination = Destination.Home(current.config, current.user) },
+            )
+            is Destination.Camera -> CameraScreen(
+                preselectedSoundId = current.soundId,
+                onCaptured = { draft ->
+                    DraftStore(context).saveDraft(draft)
+                    destination = Destination.Editor(current.config, current.user, draft)
+                },
+                onBack = { destination = Destination.Create(current.config, current.user, current.soundId) },
+            )
+            is Destination.Editor -> EditorScreen(
+                draft = current.draft,
+                onSave = { draft ->
+                    DraftStore(context).saveDraft(draft)
+                    destination = Destination.Drafts(current.config, current.user)
+                },
+                onPublish = { draft ->
+                    DraftStore(context).saveDraft(draft)
+                    destination = Destination.Uploading(current.config, current.user, context.getString(R.string.upload_starting))
+                    scope.launch {
+                        val message = withContext(Dispatchers.IO) {
+                            runCatching {
+                                startUpload(context, localeTag, sessionStore, draft)
+                            }.exceptionOrNull()?.let { error ->
+                                if (error is ApiFailure.Offline) context.getString(R.string.error_offline)
+                                else error.message ?: context.getString(R.string.error_generic)
+                            } ?: context.getString(R.string.upload_background)
+                        }
+                        destination = Destination.Uploading(current.config, current.user, message)
+                    }
+                },
+                onBack = { destination = Destination.Home(current.config, current.user) },
+            )
+            is Destination.Drafts -> DraftsScreen(
+                drafts = DraftStore(context).listDrafts(),
+                onOpen = { destination = Destination.Editor(current.config, current.user, it) },
+                onDelete = {
+                    DraftStore(context).deleteDraft(it.id)
+                    destination = Destination.Drafts(current.config, current.user)
+                },
+                onBack = { destination = Destination.Home(current.config, current.user) },
+            )
+            is Destination.Uploading -> UploadProgressScreen(
+                message = current.message,
+                onLeave = { destination = Destination.Home(current.config, current.user) },
+            )
+            is Destination.Player -> PlayerScreen(
+                token = sessionStore.tokens()?.idToken.orEmpty(),
+                localeTag = localeTag,
+                videoId = current.video.id,
+                isOwner = true,
+                onSound = { soundId -> destination = Destination.Sound(current.config, current.user, soundId) },
+                onBack = { destination = Destination.Home(current.config, current.user) },
+            )
+            is Destination.Sound -> SoundScreen(
+                token = sessionStore.tokens()?.idToken.orEmpty(),
+                localeTag = localeTag,
+                soundId = current.soundId,
+                onUse = { sound: SoundItem -> destination = Destination.Create(current.config, current.user, sound.id) },
+                onOpenVideo = { video -> destination = Destination.Player(current.config, current.user, video) },
+                onBack = { destination = Destination.Home(current.config, current.user) },
+            )
+            is Destination.Favorites -> FavoritesScreen(
+                token = sessionStore.tokens()?.idToken.orEmpty(),
+                localeTag = localeTag,
+                onOpen = { sound -> destination = Destination.Sound(current.config, current.user, sound.id) },
+                onBack = { destination = Destination.Home(current.config, current.user) },
+            )
+            is Destination.Settings -> SettingsScreen(
+                user = current.user,
+                localeTag = localeTag,
+                themeMode = themeMode,
+                loggingOut = loggingOut,
+                onThemeChange = onThemeChange,
+                onLocaleChange = onLocaleChange,
+                onLegal = { kind -> destination = Destination.Legal(current.config, kind, current) },
+                onLogout = {
+                    loggingOut = true
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            val tokens = sessionStore.tokens()
+                            if (tokens != null) {
+                                runCatching { ChameyApi(localeTag = localeTag).logout(tokens.accessToken) }
+                            }
+                            sessionStore.clear()
+                        }
+                        loggingOut = false
+                        destination = Destination.Welcome(current.config)
+                    }
+                },
+                onBack = { destination = Destination.Home(current.config, current.user) },
+            )
         }
     }
+}
+
+private fun startUpload(
+    context: android.content.Context,
+    localeTag: String,
+    sessionStore: SessionStore,
+    draft: LocalDraft,
+): String {
+    val token = sessionStore.tokens()?.idToken ?: error("unauthenticated")
+    val file = File(draft.filePath)
+    val meta = VideoProbe.fromFile(file)
+    val duration = (draft.trimEndMs - draft.trimStartMs).coerceAtLeast(1L)
+    if (draft.source == "in_app") {
+        MediaLimits.cameraViolation(duration)?.let { error(it) }
+    } else {
+        MediaLimits.importViolation(duration, meta.byteSize)?.let { error(it) }
+    }
+    val api = MediaApi(localeTag = localeTag)
+    val init = api.initUpload(
+        token = token,
+        filename = file.name,
+        mimeType = "video/mp4",
+        byteSize = file.length(),
+        durationMs = duration,
+        source = draft.source,
+        width = meta.width.takeIf { it > 0 },
+        height = meta.height.takeIf { it > 0 },
+    )
+    DraftStore(context).savePendingUpload(
+        PendingUpload(
+            draftId = draft.id,
+            uploadId = init.uploadId,
+            videoId = init.videoId,
+            filePath = draft.filePath,
+            partSizeBytes = init.partSizeBytes,
+            caption = draft.caption,
+            allowSoundReuse = draft.allowSoundReuse,
+            originalVolume = draft.originalVolume,
+            soundVolume = draft.soundVolume,
+            soundId = draft.soundId,
+        ),
+    )
+    WorkManager.getInstance(context).enqueueUniqueWork(
+        UploadWorker.UNIQUE,
+        ExistingWorkPolicy.REPLACE,
+        OneTimeWorkRequestBuilder<UploadWorker>().build(),
+    )
+    return init.videoId
 }
 
 private fun persistSession(store: SessionStore, session: AuthSession) {

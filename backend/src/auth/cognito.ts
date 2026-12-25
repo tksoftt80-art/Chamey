@@ -21,20 +21,21 @@ export type CognitoTokens = {
 
 export type CognitoPort = {
   signUp(input: {
+    username: string;
     email: string;
     password: string;
     firstName: string;
     lastName: string;
   }): Promise<{ sub: string; userConfirmed: boolean }>;
-  confirmSignUp(email: string, code: string): Promise<void>;
-  resendConfirmation(email: string): Promise<void>;
-  initiatePasswordAuth(email: string, password: string): Promise<CognitoTokens>;
+  confirmSignUp(username: string, code: string): Promise<void>;
+  resendConfirmation(username: string): Promise<void>;
+  initiatePasswordAuth(username: string, password: string): Promise<CognitoTokens>;
   refresh(refreshToken: string): Promise<Omit<CognitoTokens, "refreshToken"> & { refreshToken?: string }>;
   globalSignOut(accessToken: string): Promise<void>;
-  forgotPassword(email: string): Promise<void>;
-  confirmForgotPassword(email: string, code: string, newPassword: string): Promise<void>;
-  adminGlobalSignOut(email: string): Promise<void>;
-  adminDeleteUser(email: string): Promise<void>;
+  forgotPassword(username: string): Promise<void>;
+  confirmForgotPassword(username: string, code: string, newPassword: string): Promise<void>;
+  adminGlobalSignOut(username: string): Promise<void>;
+  adminDeleteUser(username: string): Promise<void>;
 };
 
 function requiredEnv(name: string): string {
@@ -68,7 +69,7 @@ export function createCognitoPort(): CognitoPort {
       const result = await client.send(
         new SignUpCommand({
           ClientId: clientId,
-          Username: input.email,
+          Username: input.username,
           Password: input.password,
           UserAttributes: [{ Name: "email", Value: input.email }],
         }),
@@ -78,30 +79,30 @@ export function createCognitoPort(): CognitoPort {
       }
       return { sub: result.UserSub, userConfirmed: result.UserConfirmed === true };
     },
-    async confirmSignUp(email, code) {
+    async confirmSignUp(username, code) {
       await client.send(
         new ConfirmSignUpCommand({
           ClientId: clientId,
-          Username: email,
+          Username: username,
           ConfirmationCode: code,
         }),
       );
     },
-    async resendConfirmation(email) {
+    async resendConfirmation(username) {
       await client.send(
         new ResendConfirmationCodeCommand({
           ClientId: clientId,
-          Username: email,
+          Username: username,
         }),
       );
     },
-    async initiatePasswordAuth(email, password) {
+    async initiatePasswordAuth(username, password) {
       const result = await client.send(
         new InitiateAuthCommand({
           ClientId: clientId,
           AuthFlow: "USER_PASSWORD_AUTH",
           AuthParameters: {
-            USERNAME: email,
+            USERNAME: username,
             PASSWORD: password,
           },
         }),
@@ -131,37 +132,37 @@ export function createCognitoPort(): CognitoPort {
     async globalSignOut(accessToken) {
       await client.send(new GlobalSignOutCommand({ AccessToken: accessToken }));
     },
-    async forgotPassword(email) {
+    async forgotPassword(username) {
       await client.send(
         new ForgotPasswordCommand({
           ClientId: clientId,
-          Username: email,
+          Username: username,
         }),
       );
     },
-    async confirmForgotPassword(email, code, newPassword) {
+    async confirmForgotPassword(username, code, newPassword) {
       await client.send(
         new ConfirmForgotPasswordCommand({
           ClientId: clientId,
-          Username: email,
+          Username: username,
           ConfirmationCode: code,
           Password: newPassword,
         }),
       );
     },
-    async adminGlobalSignOut(email) {
+    async adminGlobalSignOut(username) {
       await client.send(
         new AdminUserGlobalSignOutCommand({
           UserPoolId: userPoolId,
-          Username: email,
+          Username: username,
         }),
       );
     },
-    async adminDeleteUser(email) {
+    async adminDeleteUser(username) {
       await client.send(
         new AdminDeleteUserCommand({
           UserPoolId: userPoolId,
-          Username: email,
+          Username: username,
         }),
       );
     },
@@ -173,4 +174,18 @@ export function cognitoErrorName(error: unknown): string {
     return error.name;
   }
   return "UnknownError";
+}
+
+export function cognitoErrorMessage(error: unknown): string {
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+  return "";
+}
+
+export function safeCognitoMessage(message: string): string {
+  return message
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]")
+    .replace(/\b\d{6}\b/g, "[redacted-code]")
+    .slice(0, 240);
 }

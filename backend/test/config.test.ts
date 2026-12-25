@@ -31,7 +31,7 @@ describe("GET /v1/config", () => {
         locales: { enabled: string[]; fallback: string };
         upload: { inAppMaxDurationMs: number; importMaxDurationMs: number; importMaxBytes: number };
         gifts: { confirmationThresholdCoins: number };
-        featureFlags: { accounts: boolean; feed: boolean };
+        featureFlags: { accounts: boolean; feed: boolean; upload: boolean };
         legal: { termsVersion: string; privacyVersion: string };
       };
       meta: { requestId: string };
@@ -45,6 +45,7 @@ describe("GET /v1/config", () => {
     assert.equal(body.data.gifts.confirmationThresholdCoins, 100);
     assert.equal(body.data.featureFlags.accounts, true);
     assert.equal(body.data.featureFlags.feed, false);
+    assert.equal(body.data.featureFlags.upload, true);
     assert.equal(body.data.legal.termsVersion, "2026-12-01");
     assert.equal(body.data.legal.privacyVersion, "2026-12-01");
     assert.equal(body.meta.requestId, "req-config-1");

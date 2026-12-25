@@ -13,7 +13,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import app.chamey.android.R
+import app.chamey.android.auth.AuthFieldErrors
 import app.chamey.android.auth.AuthValidators
+import app.chamey.android.data.ApiFailure
 import app.chamey.android.data.ChameyApi
 import app.chamey.android.ui.components.ChameyButton
 import app.chamey.android.ui.components.ChameyTextField
@@ -37,32 +39,79 @@ fun ResetPasswordScreen(
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var fieldErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var banner by remember { mutableStateOf<String?>(null) }
+    var showPassword by remember { mutableStateOf(false) }
 
     AuthScaffold(title = stringResource(R.string.reset_title), onBack = onBack) {
         Text(stringResource(R.string.reset_body, email), style = ChameyTypography.body, color = colors.textSecondary)
-        ChameyTextField(code, { code = it.filter(Char::isDigit).take(6) }, stringResource(R.string.verify_code), keyboardType = KeyboardType.Number)
-        ChameyTextField(password, { password = it }, stringResource(R.string.reset_password), password = true)
-        ChameyTextField(confirm, { confirm = it }, stringResource(R.string.signup_password_confirm), password = true)
+        ChameyTextField(
+            code,
+            {
+                code = it.filter(Char::isDigit).take(6)
+                fieldErrors = fieldErrors - "code"
+                banner = null
+            },
+            stringResource(R.string.verify_code),
+            keyboardType = KeyboardType.Number,
+            error = fieldErrors["code"]?.let { AuthFieldErrors.message(context, "code", it) },
+        )
+        ChameyTextField(
+            password,
+            {
+                password = it
+                fieldErrors = fieldErrors - "password"
+                banner = null
+            },
+            stringResource(R.string.reset_password),
+            password = true,
+            passwordVisible = showPassword,
+            onTogglePassword = { showPassword = !showPassword },
+            error = fieldErrors["password"]?.let { AuthFieldErrors.message(context, "password", it) },
+        )
+        ChameyTextField(
+            confirm,
+            {
+                confirm = it
+                fieldErrors = fieldErrors - "confirm"
+                banner = null
+            },
+            stringResource(R.string.signup_password_confirm),
+            password = true,
+            passwordVisible = showPassword,
+            onTogglePassword = { showPassword = !showPassword },
+            error = fieldErrors["confirm"]?.let { AuthFieldErrors.message(context, "confirm", it) },
+        )
         Text(stringResource(R.string.signup_password_rules), style = ChameyTypography.caption, color = colors.textMuted)
-        if (error != null) Text(error!!, color = colors.actionDanger)
+        if (banner != null) Text(banner!!, color = colors.actionDanger)
         ChameyButton(
             label = if (submitting) stringResource(R.string.auth_submitting) else stringResource(R.string.reset_submit),
             onClick = {
-                when {
-                    code.length != 6 -> error = context.getString(R.string.verify_code_invalid)
-                    AuthValidators.passwordIssues(password).isNotEmpty() -> error = context.getString(R.string.signup_password_rules)
-                    password != confirm -> error = context.getString(R.string.error_password_mismatch)
-                    else -> {
-                        submitting = true
-                        scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                runCatching { ChameyApi(localeTag = localeTag).resetPassword(email, code, password) }
-                            }
-                            submitting = false
-                            result.fold(onSuccess = { onReset() }, onFailure = { error = mapAuthError(context, it) })
-                        }
+                val local = buildMap {
+                    if (code.length != 6) put("code", "invalid")
+                    if (AuthValidators.passwordIssues(password).isNotEmpty()) put("password", "policy")
+                    if (password != confirm) put("confirm", "mismatch")
+                }
+                fieldErrors = local
+                banner = null
+                if (local.isNotEmpty()) return@ChameyButton
+                submitting = true
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching { ChameyApi(localeTag = localeTag).resetPassword(email, code, password) }
                     }
+                    submitting = false
+                    result.fold(
+                        onSuccess = { onReset() },
+                        onFailure = { failure ->
+                            if (failure is ApiFailure.Http && failure.details.isNotEmpty()) {
+                                fieldErrors = AuthFieldErrors.fromDetails(failure.details)
+                                banner = null
+                            } else {
+                                banner = AuthFieldErrors.banner(context, failure) ?: mapAuthError(context, failure)
+                            }
+                        },
+                    )
                 }
             },
             modifier = Modifier.fillMaxWidth(),
