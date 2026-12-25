@@ -5,10 +5,12 @@ Acest folder conține specificația de produs și tehnică pentru **Chamey**, ap
 ## Cum se citesc documentele
 
 1. Începe cu acest index.
-2. Citește [întrebările deschise](./08-open-questions.md) înainte de orice decizie de implementare.
-3. Folosește specificația pe ecrane și setările ca bază pentru UX.
-4. Folosește schema bazei de date, API-ul și arhitectura AWS ca bază pentru backend.
-5. Urmează [planul pe etape](./07-roadmap.md) pentru ordine, dependențe și criterii de acceptanță.
+2. Citește [deciziile confirmate și întrebările rămase](./08-open-questions.md).
+3. Citește [cerințele pe țări](./09-country-compliance.md) înainte de portofel, vârstă sau lansare globală.
+4. Folosește specificația pe ecrane și setările ca bază pentru UX.
+5. Folosește schema bazei de date, API-ul și arhitectura AWS ca bază pentru backend.
+6. Urmează [planul pe etape](./07-roadmap.md) pentru ordine, dependențe și criterii de acceptanță.
+7. Etapa 1 începe numai după ce proprietarul scrie explicit **„Aprobat”**.
 
 ## Index
 
@@ -21,11 +23,14 @@ Acest folder conține specificația de produs și tehnică pentru **Chamey**, ap
 | [05-api-spec.md](./05-api-spec.md) | API REST + WebSocket, autentificare Cognito, paginare, erori, rate limiting, endpoint-uri |
 | [06-aws-architecture-and-costs.md](./06-aws-architecture-and-costs.md) | Arhitectură AWS, fluxuri principale, securitate, scalare, estimare costuri pe 3 praguri |
 | [07-roadmap.md](./07-roadmap.md) | Plan pe etape, dependențe, livrabile și criterii de acceptanță |
-| [08-open-questions.md](./08-open-questions.md) | Decizii lipsă, grupate pe categorii, cu opțiuni recomandate |
+| [08-open-questions.md](./08-open-questions.md) | Decizii confirmate și întrebări rămase deschise |
+| [09-country-compliance.md](./09-country-compliance.md) | Vârstă, privacy, taxe, KYC, AML, sancțiuni și payout pe țară |
 
 ## Viziune produs
 
 Chamey este o platformă de video scurt în care oamenii descoperă, creează și urmăresc creatori. Experiența principală este un feed vertical de clipuri, completat de profiluri, interacțiuni sociale, mesaje, LIVE, unelte pentru creatori, portofel (monede și diamante) și un sistem de puncte.
+
+Lansarea este **globală**. La start, UI, notificările și textele legale pornesc în **EN + RO**, cu arhitectură de localizare extensibilă la alte limbi și pachete legale pe țară.
 
 Identitatea vizuală este originală: paletă „cameleon” (cerneală, jad, ambră, iris), tipografie proprie de produs și componente Jetpack Compose dedicate. Fluxurile familiare de video scurt (feed vertical, gesturi, LIVE) rămân recunoscute ca pattern de interacțiune; aspectul, tonul și denumirile sunt ale Chamey.
 
@@ -33,11 +38,12 @@ Identitatea vizuală este originală: paletă „cameleon” (cerneală, jad, am
 
 | Strat | Tehnologie |
 | --- | --- |
-| Mobil | Android, Kotlin, Jetpack Compose, Material 3 ca bază de componente, temă Chamey |
+| Mobil | Android, Kotlin, Jetpack Compose, Material 3 ca bază de componente, temă Chamey; applicationId `app.chamey.android` |
+| Repo / IaC | monorepo; infrastructură AWS CDK |
 | Identitate | Amazon Cognito (User Pool + Identity Pool unde e necesar) |
 | API | Amazon API Gateway (REST + WebSocket) + AWS Lambda |
 | Date | Amazon Aurora PostgreSQL |
-| Media | Amazon S3, AWS Elemental MediaConvert, Amazon CloudFront |
+| Media | Amazon S3 (multipart reluabil), AWS Elemental MediaConvert, Amazon CloudFront; HLS + DASH |
 | Moderare media | Amazon Rekognition + filtre text proprii |
 | LIVE | Amazon IVS (Interactive Video Service) + chat WebSocket |
 | Evenimente | Amazon EventBridge, Amazon SQS, Amazon SNS |
@@ -48,25 +54,26 @@ Identitatea vizuală este originală: paletă „cameleon” (cerneală, jad, am
 | Secrete | AWS Secrets Manager, AWS KMS |
 | Observabilitate | Amazon CloudWatch, AWS X-Ray, AWS WAF |
 
-Regiunea recomandată pentru datele utilizatorilor din UE/România: **eu-central-1 (Frankfurt)**, cu CloudFront global pentru livrarea media. Decizia finală de regiune este listată în întrebările deschise.
+Regiunea principală AWS: **eu-central-1 (Frankfurt)**. Livrarea media: **CloudFront global**. Contul AWS este al firmei, cu alerte de buget. Domeniul public rămâne de confirmat.
 
 ## Module acoperite
 
 1. Conturi — înregistrare, autentificare, verificare email, resetare parolă, sesiuni/dispozitive
 2. Feed — For You / Following, redare, semnale de recomandare, „Nu mă interesează”
-3. Upload — captură/import, editare de bază, copertă, descriere, hashtag-uri, vizibilitate, S3, MediaConvert, Rekognition
+3. Upload — filmare în app max 8 minute; import din telefon max 1 oră; multipart reluabil S3; procesare fundal MediaConvert + Rekognition; streaming adaptiv HLS/DASH
 4. Profil — profil propriu și al altora, bio, contoare, tab-uri, editare
 5. Interacțiuni — like, comentarii, share, bookmark, follow, blocare, raportare
 6. Mesaje — DM 1:1, cereri, citit/typing, cine îmi poate scrie
 7. Notificări — push + in-app, categorii, inclusiv transferul de urmăritori
-8. LIVE — pornire/vizionare, chat, cadouri, moderatori, eligibilitate
+8. LIVE — pornire/vizionare, chat, cadouri, moderatori, eligibilitate; **în prima lansare**
 9. Chamey Studio — analytics, clipuri, programare, performanță LIVE, monetizare
-10. Portofel — coins (achiziție și cheltuire) și diamonds (acumulare, conversie, retragere)
+10. Portofel — coins, cadouri, diamonds, payout; **în prima lansare**, 18+ și reguli pe țară
 11. Puncte — acumulare, folosire, limite anti-abuz
 12. Setări complete — toate secțiunile din inventarul de setări
 13. Moderare — automată, raportări, coadă umană, sancțiuni, apeluri
-14. GDPR — temeiuri, consimțământ, export, ștergere, minori, jurnal
+14. Confidențialitate globală — GDPR UE/SEE, UK GDPR, CCPA/CPRA, LGPD și alte regimuri; consimțământ, export, ștergere, vârstă 16+, jurnal
 15. Transfer de urmăritori — verificare duală, notificare individuală, acceptare explicită, expirare, audit, GDPR
+16. Compliance pe țări — KYC, AML, sancțiuni, taxe, disponibilitate payout (vezi `09-country-compliance.md`)
 
 ## Convenții de documentație
 
@@ -76,6 +83,7 @@ Regiunea recomandată pentru datele utilizatorilor din UE/România: **eu-central
 - Orice acțiune care modifică date personale, bani virtuali, urmăriri sau conținut public are audit trail.
 - Valorile implicite din setări sunt cele propuse pentru lansare; proprietarul le poate schimba înainte de Etapa 1.
 - Unde o decizie lipsește, documentul marchează **[DESCHIS]** și trimite la `08-open-questions.md`.
+- Deciziile confirmate de proprietar sunt marcate **[CONFIRMAT]** în `08-open-questions.md` și sunt integrate în celelalte fișiere.
 
 ## Principii de produs
 
@@ -84,10 +92,12 @@ Regiunea recomandată pentru datele utilizatorilor din UE/România: **eu-central
 - **Ledger, nu sold mutabil.** Monedele, diamantele și punctele se modifică doar prin înregistrări de tranzacție.
 - **Minimizare date.** Colectăm doar ce e necesar pentru funcție, securitate, legal și (cu consimțământ) personalizare.
 - **Offline onest.** Aplicația arată clar ce e cache local și ce necesită rețea; acțiunile eșuate se pot reîncerca.
+- **Politică pe țară.** Vârsta, portofelul, payout-ul și textele legale urmează matricea de țară, nu o singură jurisdicție.
+- **Costul nu taie scope-ul v1.** LIVE, portofelul, upload-ul de 1 oră și lansarea globală rămân în prima lansare; costurile se estimează și se alarmează.
 
 ## Ce nu este în Etapa 0
 
-- Cod Kotlin, Lambda, Terraform, CDK sau orice alt artefact de implementare
+- Cod Kotlin, Lambda, AWS CDK sau orice alt artefact de implementare
 - Conturi AWS, chei, certificate sau configurări de producție
 - Asset-uri grafice finale (logo vectorial, ilustrații, sunete)
 - Contracte legale semnate (ToS, Privacy Policy) — există doar cerințele de produs pe care textele legale trebuie să le acopere
@@ -103,4 +113,6 @@ Regiunea recomandată pentru datele utilizatorilor din UE/România: **eu-central
 | Specificație API | Livrat în Etapa 0 |
 | Arhitectură AWS + costuri | Livrat în Etapa 0 |
 | Roadmap | Livrat în Etapa 0 |
-| Întrebări deschise | Livrat în Etapa 0 — necesită răspuns înainte de Etapa 1 |
+| Întrebări deschise | Actualizat — deciziile din 25 dec 2026 sunt confirmate; rămân deschise doar punctele din `08` |
+| Compliance pe țări | Livrat în Etapa 0 |
+| Poartă Etapa 1 | Blocat până proprietarul scrie explicit „Aprobat” |

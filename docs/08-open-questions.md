@@ -1,323 +1,198 @@
-# 08 — Întrebări deschise
+# 08 — Decizii confirmate și întrebări deschise
 
-Decizii care lipsesc înainte de Etapa 1 sau înainte de etapele pe care le blochează. Fiecare întrebare are opțiuni și o **recomandare**. Proprietarul poate alege altfel; implementarea urmează răspunsul, nu recomandarea, după ce e consemnat.
+Acest fișier separă ce a confirmat proprietarul de ce mai lipsește. Implementarea urmează deciziile confirmate. Etapa 1 **nu** începe până când proprietarul scrie explicit **„Aprobat”**.
 
-Legendă:
-
-- **BLOCANT Etapa 1** — fără răspuns, fundația pornește pe presupuneri riscante
-- **BLOCANT etapă ulterioară** — poate aștepta, dar nu etapa indicată
-- **Nuanță** — se poate lansa cu recomandarea implicită
+Data confirmărilor din acest update: **25 decembrie 2026**.
 
 ---
 
-## 1. Produs
+## 1. Decizii confirmate
 
-### Q-PROD-01 — Durata maximă a unui clip
-**BLOCANT Etapa 3.**  
-Opțiuni: 15 s / 60 s / 180 s / 10 min.  
-**Recomandare:** 15 s și 60 s la lansare; 180 s după ce moderarea și costurile de transcodare sunt stabile.  
-Impact: cameră, validări upload, MediaConvert, Rekognition.
+| ID | Decizie | Status |
+| --- | --- | --- |
+| Q-PROD-01 | Filmare în app: max **8 minute**. Import din telefon: max **1 oră**. | **Confirmat** |
+| Q-PROD-02 | Prima lansare include **LIVE** și **portofel complet** (coins, cadouri, diamonds, payout). | **Confirmat** |
+| Q-PROD-03 | Lansare **globală**. Limbi start: **EN + RO**, i18n extensibil (UI, notificări, texte legale pe țări). | **Confirmat** |
+| Q-PROD-08a | ApplicationId: **`app.chamey.android`**. | **Confirmat** |
+| Q-TECH-01 | Regiune principală AWS: **`eu-central-1` (Frankfurt)** + **CloudFront global**. | **Confirmat** |
+| Q-TECH-03 | Import 1 oră: **multipart reluabil S3**, limită **8 GB**, procesare fundal MediaConvert + Rekognition, streaming adaptiv **HLS/DASH**. | **Confirmat** |
+| Q-TECH-04 | Structură repo: **monorepo**. | **Confirmat** |
+| Q-TECH-05 | IaC: **AWS CDK**. | **Confirmat** |
+| Q-TECH-09a | Cont AWS: **contul firmei**, cu **alerte de buget**. Costul nu limitează funcționalitățile v1. | **Confirmat** |
+| Q-LEG-01 | Vârstă: **16+** aplicație, **18+** portofel / monetizare / retragere, ajustate dinamic după matricea de țară. | **Confirmat** |
+| Q-LEG-06 | Date primare în `eu-central-1`; CDN global. | **Confirmat** |
+| Q-LEG-10 | Compliance global: GDPR UE/SEE, UK GDPR, CCPA/CPRA, LGPD etc.; taxe; KYC; AML; sancțiuni OFAC/UE/ONU; payout pe țară. | **Confirmat** |
 
-### Q-PROD-02 — Scope-ul primei lansări publice
-**BLOCANT Etapa 1 (planificare).**  
-Opțiuni: (A) social video fără LIVE/portofel; (B) tot stack-ul din brief; (C) A + transfer urmăritori.  
-**Recomandare:** A pentru primul build public închis (beta), apoi LIVE + portofel, apoi transfer dacă există creatori de migrat.  
-Impact: roadmap, costuri, store listing.
+Detalii operaționale: `09-country-compliance.md`.
 
-### Q-PROD-03 — Piețe și limbi la lansare
-**BLOCANT Etapa 1.**  
-Opțiuni: doar România / RO+EN / UE.  
-**Recomandare:** UI română + engleză, lansare România, conținut în orice limbă.  
-Impact: SES templates, moderare text, legal, CloudFront.
-
-### Q-PROD-04 — Follow pe hashtag
-**Nuanță.**  
-Opțiuni: da / nu în v1.  
-**Recomandare:** nu în v1; hashtag-ul rămâne pagină de descoperire.
-
-### Q-PROD-05 — Duet / remix
-**BLOCANT Etapa 3 (flag) / Etapa 4 (feature).**  
-Opțiuni: nu în v1 / da.  
-**Recomandare:** flag `allowDuet` există, feature-ul UI nu se construiește în v1.
-
-### Q-PROD-06 — Drafturi în cloud
-**Nuanță.**  
-Opțiuni: doar local / sync cloud.  
-**Recomandare:** local în v1; sync după ce upload-ul e stabil.
-
-### Q-PROD-07 — Temă implicită
-**Nuanță.**  
-Opțiuni: dark / light / system.  
-**Recomandare:** dark implicit, cu light și system în setări. Feed-ul rămâne imersiv închis.
-
-### Q-PROD-08 — Nume pachet Android și domenii
-**BLOCANT Etapa 1.**  
-Opțiuni: `app.chamey.android`, `com.chamey.app`, altul; domenii `chamey.app` / altul.  
-**Recomandare:** confirmați disponibilitatea `chamey.app` și a applicationId înainte de Play Console.
-
-### Q-PROD-09 — Cont business / brand
-**Nuanță.**  
-Opțiuni: doar personal / și business.  
-**Recomandare:** doar personal în v1.
-
-### Q-PROD-10 — Descărcare clipuri
-**Nuanță.**  
-Opțiuni: off default / on default.  
-**Recomandare:** off default, creatorul poate activa; watermark on.
+Limita de 8 GB pentru importul de 1 oră este limita clară de mărime cerută; acoperă un fișier 1080p de o oră cu marjă. Dacă proprietarul vrea altă cifră, se actualizează docs înainte de Etapa 3.
 
 ---
 
-## 2. Monetizare și portofel
+## 2. Întrebări rămase deschise
 
-### Q-MON-01 — Curs coins și pachete
-**BLOCANT Etapa 10.**  
-Opțiuni: pachete 100 / 500 / 1200 / 2500 coins, prețuri RON de stabilit.  
-**Recomandare:** 5 pachete, bonus mic pe pachetele mari, prețuri aliniate cu Play Console.  
-Trebuie decis și câte coins costă cadoul de bază.
+### Produs
 
-### Q-MON-02 — Câte diamonds produce un cadou
-**BLOCANT Etapa 10.**  
-Opțiuni: 50% / 60% / altă rată din valoarea coins.  
-**Recomandare:** rată unică publicată în catalog (`diamond_yield`), fără negociere per creator în v1.
+#### Q-PROD-04 — Follow pe hashtag
+**Nuanță.** Recomandare: nu în v1.
 
-### Q-MON-03 — Prag și metodă de retragere
-**BLOCANT Etapa 10.**  
-Opțiuni: IBAN SEPA / provider payout (Stripe Connect, Payoneer etc.).  
-**Recomandare:** provider cu KYC inclus; prag minim echivalent ~50 EUR; hold 14 zile anti-fraudă.
+#### Q-PROD-05 — Duet / remix
+**Nuanță.** Recomandare: flag există, feature UI nu în v1.
 
-### Q-MON-04 — PIN portofel
-**Nuanță.**  
-Opțiuni: obligatoriu / opțional / deloc.  
-**Recomandare:** opțional, plus confirmare la cadouri peste prag.
+#### Q-PROD-06 — Drafturi în cloud
+**Nuanță.** Recomandare: local în v1.
 
-### Q-MON-05 — Expirare coins
-**BLOCANT Etapa 10 (legal + ledger).**  
-Opțiuni: nu expiră / expiră după N luni.  
-**Recomandare:** coins cumpărați nu expiră; coins promo pot expira, marcați distinct în ledger.
+#### Q-PROD-07 — Temă implicită
+**Nuanță.** Recomandare: dark implicit.
 
-### Q-MON-06 — Refund și chargeback
-**BLOCANT Etapa 10.**  
-**Recomandare:** la refund Google, debit coins dacă soldul permite; dacă au fost cheltuiți, sold negativ interzis — cont marcat `wallet_risk` și review uman.
+#### Q-PROD-08b — Domeniu final
+**Deschis.** ApplicationId e confirmat. Domeniul (`chamey.app` sau altul) rămâne de confirmat înainte de certificate, deep link-uri HTTPS și Play listing. Până atunci API-ul e documentat ca `api.<domeniu-confirmat>`.
 
-### Q-MON-07 — Cine poate primi diamante
-**BLOCANT Etapa 10.**  
-Opțiuni: orice host LIVE / doar KYC / prag urmăritori.  
-**Recomandare:** acumulare permisă după eligibilitate LIVE; retragerea doar după KYC 18+.
+#### Q-PROD-09 — Cont business / brand
+**Nuanță.** Recomandare: doar personal în v1.
 
-### Q-MON-08 — TVA și facturare coins
-**BLOCANT Etapa 10.**  
-Google Play gestionează de regulă vânzarea către consumator. Confirmați cu contabilul ce documente emite Chamey.
+#### Q-PROD-10 — Descărcare clipuri
+**Nuanță.** Recomandare: off default, watermark on.
 
----
+### Monetizare și portofel
 
-## 3. LIVE
+#### Q-MON-01 — Curs coins și pachete
+**BLOCANT etapa portofel.** Prețuri pe țară/monedă Play, câte coins costă cadoul de bază.
 
-### Q-LIVE-01 — Reguli de eligibilitate
-**BLOCANT Etapa 9.**  
-Opțiuni exemplu: 18+; cont ≥ 7 zile; ≥ 50 urmăritori; fără sancțiuni; email verificat.  
-**Recomandare:** 18+, 7 zile, 50 urmăritori, fără sancțiuni active. Telefon verificat doar dacă abuzul o cere.
+#### Q-MON-02 — Rata diamonds / cadou
+**BLOCANT etapa portofel.** Recomandare: `diamond_yield` unic în catalog.
 
-### Q-LIVE-02 — Durată maximă și replay
-**Nuanță.**  
-**Recomandare:** max 4 ore / sesiune; replay on default, retenție 30 zile, apoi ștergere sau arhivare.
+#### Q-MON-03 — Prag și metodă de retragere / vendor payout
+**BLOCANT etapa portofel.** Recomandare: provider cu KYC; prag ~50 EUR; hold 14 zile. Vendorul exact e deschis.
 
-### Q-LIVE-03 — Guest / co-host pe LIVE
-**Nuanță.**  
-**Recomandare:** nu în prima versiune LIVE; doar host + moderatori chat.
+#### Q-MON-04 — PIN portofel
+**Nuanță.** Recomandare: opțional.
 
-### Q-LIVE-04 — IVS Chat vs WebSocket propriu
-**BLOCANT Etapa 9.**  
-**Recomandare:** WebSocket propriu pentru control și audit; reevaluare la 100k MAU.
+#### Q-MON-05 — Expirare coins
+**BLOCANT etapa portofel.** Recomandare: coins cumpărați nu expiră; promo pot expira.
 
-### Q-LIVE-05 — LIVE pentru minori
-**BLOCANT Etapa 9.**  
-**Recomandare:** minorii nu pot găzdui; pot viziona LIVE-uri `general` dacă restricted mode permite.
+#### Q-MON-06 — Refund și chargeback
+**BLOCANT etapa portofel.** Recomandare: debit dacă soldul permite; altfel `wallet_risk`.
 
-### Q-LIVE-06 — Cadouri în afara LIVE
-**Nuanță.**  
-Opțiuni: doar LIVE / și pe clipuri VOD.  
-**Recomandare:** doar LIVE în v1.
+#### Q-MON-07 — Cine poate primi diamonds
+**Parțial confirmat:** payout doar 18+ și KYC. Rămâne de confirmat dacă acumularea pe LIVE cere urmăritori minimi.
 
----
+#### Q-MON-08 — TVA și facturare
+**BLOCANT lansare plătită.** Play colectează de regulă taxa pe coins. Contabilul confirmă OSS/UK VAT și documentele Chamey.
 
-## 4. Transfer de urmăritori
+#### Q-MON-09 — Praguri AML exacte
+**BLOCANT etapa portofel.** Docs propun payout min 50 EUR, hold 14 zile, max 2.000 EUR/zi — de confirmat.
 
-### Q-FT-01 — Cine poate iniția
-**BLOCANT Etapa 8.**  
-Opțiuni: orice user / doar Studio / doar după review manual.  
-**Recomandare:** cont ≥ 30 zile, email verificat, fără sancțiuni; primul transfer al unui cont cu >10.000 urmăritori trece prin review uman.
+### LIVE
 
-### Q-FT-02 — Termen de expirare invitație
-**BLOCANT Etapa 8.**  
-Opțiuni: 7 / 14 / 30 zile.  
-**Recomandare:** 14 zile; reminder in-app la 7 zile și la 13 zile.
+#### Q-LIVE-01 — Eligibilitate LIVE
+**BLOCANT etapa LIVE.** 18+ e confirmat. Rămân: zile vechime, follow-eri minimi, telefon.
 
-### Q-FT-03 — Undo după accept
-**BLOCANT Etapa 8.**  
-Opțiuni: fără undo / undo 24 h / undo până la expirarea transferului.  
-**Recomandare:** undo 24 h, o singură dată, readuce follow-ul la sursă dacă sursa încă există.
+#### Q-LIVE-02 — Durată maximă LIVE și replay
+**Nuanță.** Recomandare: 4 h, replay 30 zile.
 
-### Q-FT-04 — Ce se întâmplă cu follow-ul la sursă după accept
-**BLOCANT Etapa 8.**  
-Opțiuni: unfollow sursă automat / rămâne following la ambele.  
-**Recomandare:** după accept, following la destinație și unfollow la sursă, ca să nu dubleze. Textul invitației spune asta clar.
+#### Q-LIVE-03 — Guest / co-host
+**Nuanță.** Recomandare: nu în prima versiune LIVE.
 
-### Q-FT-05 — Limite anti-abuz
-**BLOCANT Etapa 8.**  
-**Recomandare:** 1 transfer activ / sursă; max 3 transferuri / 30 zile / owner; destinația nu poate primi mai mult de 2 transferuri / 30 zile; cooldown 7 zile după anulare.
+#### Q-LIVE-04 — IVS Chat vs WebSocket
+**Nuanță.** Recomandare: WebSocket propriu.
 
-### Q-FT-06 — Dovada proprietății destinației
-**BLOCANT Etapa 8.**  
-Opțiuni: OTP email destinație / login destinație pe același device / ambele.  
-**Recomandare:** re-auth sursă + OTP email destinație + confirmare dintr-o sesiune a destinației. Trei factori, nu doar username.
+#### Q-LIVE-05 — LIVE și adolescenți
+**Parțial confirmat:** host 18+. Vizionarea de către 16–17 rămâne permisă pe conținut `general`, dacă nu decideți altfel.
 
-### Q-FT-07 — Urmăritori minori sau conturi private
-**BLOCANT Etapa 8.**  
-**Recomandare:** minorii primesc invitația cu același accept explicit; nu se aplică reguli diferite de mutare. Conturile șterse/blocate sunt `skipped`.
+#### Q-LIVE-06 — Cadouri pe VOD
+**Nuanță.** Recomandare: doar LIVE în v1.
 
-### Q-FT-08 — Transfer între țări / conturi cu email diferit
-**Nuanță.**  
-**Recomandare:** permis dacă ambele dovezi reușesc; emailurile diferite sunt normale (cont personal vs creator).
+### Transfer urmăritori
 
----
+Rămân deschise Q-FT-01 … Q-FT-08 (cine inițiază, expirare 14 zile recomandat, undo 24 h, unfollow sursă după accept, limite anti-abuz, dovada destinației, minori, transfer cross-border). Recomandările din versiunea anterioară rămân valabile până la confirmare.
 
-## 5. Legal și GDPR
+### Legal
 
-### Q-LEG-01 — Vârsta minimă
-**BLOCANT Etapa 1.**  
-Opțiuni: 13 / 14 / 16 / 18.  
-**Recomandare:** 16 ani pentru România/UE până la opinia juridică; sub 16 blocat. Dacă se alege 13–15, e obligatoriu un flux parental.
+#### Q-LEG-02 — Entitate juridică, DPO, sediu
+**BLOCANT lansare publică.**
 
-### Q-LEG-02 — Entitate juridică, DPO, sediu
-**BLOCANT înainte de lansare publică.**  
-Trebuie: denumire firmă, CUI, adresă, contact privacy, dacă există DPO.
+#### Q-LEG-03 — Grație ștergere cont
+**Nuanță.** Recomandare: 14 zile.
 
-### Q-LEG-03 — Perioadă de grație la ștergere
-**BLOCANT Etapa 7.**  
-Opțiuni: 7 / 14 / 30 zile.  
-**Recomandare:** 14 zile, contul e dezactivat imediat, ștergerea se poate anula în grație.
+#### Q-LEG-04 — Retenție după ștergere
+**BLOCANT etapa confidențialitate.** Recomandările anterioare rămân.
 
-### Q-LEG-04 — Retenție după ștergere
-**BLOCANT Etapa 7.**  
-**Recomandare:** PII șters/anonimizat după grație; ledger păstrat 5–10 ani dacă legea financiar-contabilă o cere, cu user pseudonimizat; loguri auth 18 luni; chat LIVE 30 zile.
+#### Q-LEG-05 — Temeiuri legale
+**BLOCANT etapa confidențialitate.** De validat juridic pe fiecare regim.
 
-### Q-LEG-05 — Temeiuri legale pe activități
-**BLOCANT Etapa 7.**  
-Propunere de validat juridic:
+#### Q-LEG-07 — DSA / obligații platformă UE
+**BLOCANT lansare UE.**
 
-| Activitate | Temei propus |
-| --- | --- |
-| Cont, feed de bază, securitate | contract |
-| Moderare, fraudă, sancțiuni | interes legitim + obligație legală |
-| Analytics produs | consimțământ |
-| Personalizare For You avansată | consimțământ |
-| Marketing | consimțământ |
-| KYC / retrageri | obligație legală + contract |
-| Transfer urmăritori | contract + consimțământul urmăritorului pentru mutare |
+#### Q-LEG-08 — Muzică licențiată
+**BLOCANT upload.** Recomandare: doar audio original în v1.
 
-### Q-LEG-06 — Locație date și transferuri extra-UE
-**BLOCANT Etapa 1.**  
-**Recomandare:** date primare în eu-central-1; FCM/Google Play implică procesatori SUA — trebuie acoperiți în Privacy Policy (SCC).
+#### Q-LEG-09 — Cine redactează textele legale
+**BLOCANT lansare.** Inclusiv pachete pe țară/regim, EN + RO.
 
-### Q-LEG-07 — Conținut generat de utilizatori și DSA
-**BLOCANT înainte de lansare UE.**  
-Chamey va avea obligații de notice-and-action, statement of reasons, punct de contact. Confirmați dacă vă încadrați ca platformă online și calendarul de conformitate.
+#### Q-LEG-11 — Vendor screening sancțiuni
+**BLOCANT payout.** OFAC/UE/ONU sunt confirmate ca liste; vendorul nu.
 
-### Q-LEG-08 — Muzică și drepturi de autor
-**BLOCANT Etapa 3 (bibliotecă sunete).**  
-Opțiuni: doar sunet original / bibliotecă licențiată / ambele.  
-**Recomandare:** v1 doar audio original + upload propriu; bibliotecă licențiată ulterior. Fără rip din alte platforme.
+#### Q-LEG-12 — Lista finală de țări cu payout `available` la lansare
+**BLOCANT payout.** Matricea există; seed-ul `available` trebuie confirmat.
 
-### Q-LEG-09 — Textele legale
-**BLOCANT lansare.**  
-Cine redactează Termeni, Privacy, Community Guidelines, KYC notice, transfer notice?
+### Tehnic
+
+#### Q-TECH-02 — MFA
+**BLOCANT etapa conturi.** Recomandare: email verificat obligatoriu; TOTP opțional.
+
+#### Q-TECH-06 — Subtitrări automate
+**Nuanță.** Recomandare: fără Transcribe în v1.
+
+#### Q-TECH-07 — OpenSearch vs trgm
+**Nuanță.** Recomandare: trgm la început.
+
+#### Q-TECH-08 — Ranking For You
+**Nuanță.** Recomandare: euristic v1.
+
+#### Q-TECH-09b — Pragurile exacte ale alertelor de buget
+**Deschis.** Contul firmei și existența alertelor sunt confirmate. Lipsesc sumele USD pentru `dev` / `staging` / `prod` și destinatarii notificărilor.
+
+#### Q-TECH-10 — Vendor KYC
+**BLOCANT payout.** Recomandare: același vendor ca payout-ul, dacă e posibil.
+
+#### Q-TECH-11 — Moderare umană și SLA
+**BLOCANT moderare.** Recomandare: coadă internă, 24 h în beta.
+
+#### Q-TECH-12 — RPO/RTO
+**Nuanță.** Recomandare: RPO 5 min, RTO 4 h.
+
+#### Q-TECH-13 — Limbă CDK
+**Nuanță.** CDK e confirmat. Recomandare: TypeScript.
 
 ---
 
-## 6. Tehnic și AWS
+## 3. Ce mai trebuie înainte de „Aprobat” / Etapa 1
 
-### Q-TECH-01 — Regiune AWS
-**BLOCANT Etapa 1.**  
-Opțiuni: eu-central-1 / eu-west-1 / altă regiune.  
-**Recomandare:** eu-central-1 pentru latență RO/UE și rezidență.
+Nu mai blochează planificarea: scope v1, limbi, applicationId, regiune, monorepo, CDK, vârste, limite video, cont AWS.
 
-### Q-TECH-02 — MFA și verificare la login
-**BLOCANT Etapa 2.**  
-Opțiuni: MFA off / email OTP / TOTP.  
-**Recomandare:** email verificat obligatoriu; MFA TOTP opțional în setări; challenge email la dispozitiv nou.
+Mai sunt utile, dar Etapa 1 poate porni după „Aprobat” cu valori temporare documentate:
 
-### Q-TECH-03 — Limită upload
-**BLOCANT Etapa 3.**  
-Opțiuni: 100 MB / 250 MB / 500 MB; multipart peste 20 MB.  
-**Recomandare:** 250 MB, multipart peste 16 MB, max 1080p la ingest v1.
+1. **Q-PROD-08b** — domeniul final
+2. **Q-TECH-09b** — pragurile USD ale alertelor de buget
+3. **Q-TECH-13** — TypeScript vs altă limbă CDK (recomandat TypeScript)
 
-### Q-TECH-04 — Un repo sau două
-**BLOCANT Etapa 1.**  
-Opțiuni: monorepo / `chamey-android` + `chamey-backend`.  
-**Recomandare:** monorepo în acest repository, foldere `android/` și `backend/` la Etapa 1.
-
-### Q-TECH-05 — IaC
-**BLOCANT Etapa 1.**  
-Opțiuni: CDK / Terraform / SAM.  
-**Recomandare:** AWS CDK (TypeScript) pentru API + media; de confirmat preferința echipei.
-
-### Q-TECH-06 — Subtitrări automate
-**Nuanță.**  
-Opțiuni: Amazon Transcribe / fără v1.  
-**Recomandare:** fără v1; captions manuale opționale.
-
-### Q-TECH-07 — Căutare
-**Nuanță Etapa 4.**  
-Opțiuni: OpenSearch / doar PostgreSQL trgm.  
-**Recomandare:** trgm în MVP; OpenSearch de la 10k MAU sau când căutarea pe caption devine lentă.
-
-### Q-TECH-08 — Ranking For You
-**Nuanță Etapa 4.**  
-**Recomandare:** euristic v1 (interese, engagement rate, recency, following boost, negative signals). Fără ML antrenat până există date.
-
-### Q-TECH-09 — Conturi AWS și billing alarm
-**BLOCANT Etapa 1.**  
-Cine deține organizația AWS? Alarmă de buget la ce prag pentru `dev` și `prod`?
-
-### Q-TECH-10 — Furnizor KYC
-**BLOCANT Etapa 10.**  
-Opțiuni: Stripe Identity, Onfido, Sumsub, altul.  
-**Recomandare:** același vendor ca payout-ul, ca să nu duplicăm documentele.
-
-### Q-TECH-11 — Moderare umană
-**BLOCANT Etapa 5.**  
-Cine moderează în beta? SLA pentru cazurile flagged?  
-**Recomandare:** coadă internă + 24 h SLA în beta.
-
-### Q-TECH-12 — Backup și RPO/RTO
-**Nuanță Etapa 13.**  
-**Recomandare:** RPO 5 min (Aurora PITR), RTO 4 h în MVP.
+Înainte de portofel/payout rămân obligatorii vendorii KYC/payout/sancțiuni, lista de țări `available`, pragurile AML și confirmarea fiscală.
 
 ---
 
-## 7. Întrebări pe care proprietarul trebuie să le închidă înainte de Etapa 1
-
-Acestea blochează fundația. Restul pot primi recomandarea implicită până la etapa lor.
-
-1. **Q-PROD-02** — Ce intră în prima lansare?
-2. **Q-PROD-03** — Piețe și limbi?
-3. **Q-PROD-08** — ApplicationId și domeniu?
-4. **Q-LEG-01** — Vârsta minimă?
-5. **Q-LEG-06** — Confirmare regiune date UE?
-6. **Q-TECH-01** — Regiune AWS?
-7. **Q-TECH-04** — Monorepo sau repo-uri separate?
-8. **Q-TECH-05** — Unealta IaC?
-9. **Q-TECH-09** — Cont AWS, owner billing, alarmă buget?
-10. **Q-PROD-01** — Durata maximă clip (poate veni imediat după kickoff, dar înainte de Etapa 3)?
-
-Dacă nu există răspuns până la startul Etapei 1, se aplică recomandările de mai sus și se notează ca decizii provizorii în PR-ul de fundație.
-
----
-
-## 8. Jurnal de decizii
-
-După răspunsuri, completați:
+## 4. Jurnal de decizii
 
 | ID | Decizie | Data | Cine |
 | --- | --- | --- | --- |
-| | | | |
+| Q-PROD-01 | Filmare 8 min; import 1 oră | 2026-12-25 | proprietar |
+| Q-PROD-02 | LIVE + portofel complet în prima lansare | 2026-12-25 | proprietar |
+| Q-PROD-03 | Lansare globală; EN + RO; i18n extensibil | 2026-12-25 | proprietar |
+| Q-PROD-08a | applicationId `app.chamey.android` | 2026-12-25 | proprietar |
+| Q-TECH-01 | `eu-central-1` + CloudFront global | 2026-12-25 | proprietar |
+| Q-TECH-03 | Multipart reluabil, 8 GB, HLS/DASH, procesare fundal | 2026-12-25 | proprietar |
+| Q-TECH-04 | Monorepo | 2026-12-25 | proprietar |
+| Q-TECH-05 | AWS CDK | 2026-12-25 | proprietar |
+| Q-TECH-09a | Cont AWS firmă + alerte buget; costul nu taie scope-ul | 2026-12-25 | proprietar |
+| Q-LEG-01 | 16+ app, 18+ portofel, matrice pe țară | 2026-12-25 | proprietar |
+| Q-LEG-10 | Compliance global: privacy, taxe, KYC, AML, sancțiuni, payout | 2026-12-25 | proprietar |

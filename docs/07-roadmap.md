@@ -2,7 +2,9 @@
 
 Plan de livrare după Etapa 0. Fiecare etapă are dependențe, livrabile și criterii de acceptanță. Ordinea protejează securitatea, ledger-ul și GDPR înainte de creștere și monetizare.
 
-Etapa 0 (acest PR) livrează doar documentația. Implementarea începe la Etapa 1, după răspunsurile la întrebările blocante din `08-open-questions.md`.
+Etapa 0 (acest PR) livrează doar documentația. **Etapa 1 începe numai după ce proprietarul scrie explicit „Aprobat”.** Până atunci nu se scrie cod, CDK sau schelet de aplicație.
+
+Prima lansare publică include LIVE, portofel complet (coins, cadouri, diamonds, payout), upload import până la 1 oră, lansare globală EN+RO și compliance pe țări. Costul nu reduce acest scope.
 
 ---
 
@@ -11,21 +13,21 @@ Etapa 0 (acest PR) livrează doar documentația. Implementarea începe la Etapa 
 | Etapă | Nume | Rezultat |
 | --- | --- | --- |
 | 0 | Documentație | Specificații complete în `/docs` |
-| 1 | Fundație | Repo, medii, CI, schelet Android, schelet AWS, Cognito |
-| 2 | Conturi și profil | Signup, login, sesiuni, profil, setări de bază |
-| 3 | Upload și redare | S3, MediaConvert, CloudFront, player, profil grid |
+| 1 | Fundație | Monorepo, AWS CDK, medii, CI, schelet Android `app.chamey.android`, Cognito, i18n EN/RO |
+| 2 | Conturi și profil | Signup, login, sesiuni, profil, țară, vârstă 16+, setări de bază |
+| 3 | Upload și redare | Multipart 1 h / filmare 8 min, MediaConvert HLS+DASH, CloudFront, player |
 | 4 | Feed și interacțiuni | For You/Following, like, comentarii, follow, share, bookmark |
 | 5 | Moderare și siguranță | Rekognition, rapoarte, sancțiuni, blocked |
 | 6 | Mesaje și notificări | DM, cereri, push, inbox |
-| 7 | GDPR și setări complete | consimțământ, export, ștergere, inventar setări |
+| 7 | Confidențialitate, țări și setări complete | GDPR/UK/CCPA/LGPD, matrice țară, export, ștergere |
 | 8 | Transfer urmăritori | verificare duală, invitații, accept explicit |
-| 9 | LIVE | IVS, chat, moderatori, eligibilitate |
-| 10 | Portofel și cadouri | IAP, ledger, gifts, diamonds |
+| 9 | LIVE | IVS, chat, moderatori, eligibilitate — **în v1** |
+| 10 | Portofel și cadouri | IAP, ledger, gifts, diamonds, KYC, AML, payout — **în v1** |
 | 11 | Puncte | acumulare, redeem, anti-abuz |
 | 12 | Chamey Studio | analytics, programări, monetizare UI |
 | 13 | Hardening și lansare | performanță, cost, abuse, store listing |
 
-Etapele 8–12 pot fi reordonate parțial după prioritatea de business, cu condiția ca 1–7 să fie stabile. Portofelul nu se lansează fără ledger și fără moderare LIVE.
+Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile. Prima lansare publică **nu** iese fără LIVE, portofel, payout, upload 1 h și compliance pe țări. Portofelul nu se lansează fără ledger, KYC/AML/sancțiuni și moderare LIVE.
 
 ---
 
@@ -35,36 +37,38 @@ Etapele 8–12 pot fi reordonate parțial după prioritatea de business, cu cond
 
 **Livrabile:**
 
-- `/docs/README.md` și fișierele `01`–`08`
+- `/docs/README.md` și fișierele `01`–`09`
 - PR în `tksoftt80-art/Chamey`
 
 **Acceptanță:**
 
-- Toate cele 15 module sunt acoperite
+- Toate modulele din brief sunt acoperite, plus compliance pe țări
 - Nu există cod sursă adăugat
-- Întrebările deschise sunt listate cu recomandări
+- Deciziile confirmate sunt integrate; întrebările rămase sunt listate
+- Etapa 1 rămâne blocată până la mesajul explicit „Aprobat”
 
 ---
 
 ## Etapa 1 — Fundație
 
-**Dependențe:** Etapa 0 aprobată; răspunsuri la întrebările blocante (regiune AWS, vârstă minimă, durată clip, package name, domeniu).
+**Dependențe:** proprietarul scrie explicit **„Aprobat”**. Decizii deja confirmate: monorepo, AWS CDK, `eu-central-1`, applicationId `app.chamey.android`, cont AWS al firmei. Domeniul și pragurile exacte de buget pot rămâne deschise la start, cu valori temporare documentate.
 
 **Livrabile:**
 
-- Structură monorepo sau două repo-uri (Android + backend) — decizie tehnică
-- Aplicație Android goală cu temă Chamey, navigare bottom bar, ecrane placeholder
-- Conturi AWS `dev`/`staging`, Cognito User Pool, API Gateway health, Aurora goală
+- Monorepo: `android/`, `backend/`, `infra/` (CDK) — create abia în Etapa 1
+- Aplicație Android goală, applicationId `app.chamey.android`, temă Chamey, i18n EN/RO, ecrane placeholder
+- Cont AWS al firmei: `dev`/`staging` în `eu-central-1`, Cognito, API Gateway health, Aurora goală, AWS Budgets
 - Pipeline CI: lint, unit teste, assemble debug
 - Remote config minim (`GET /v1/config`)
 - Observabilitate de bază
 
 **Acceptanță:**
 
-- Un build Android pornește pe emulator și arată splash + welcome
+- Un build Android pornește pe emulator și arată splash + welcome în EN și RO
 - `GET /v1/health` răspunde din staging
 - Nicio cheie secretă în repo
 - Tema folosește token-urile din design system
+- Stack-ul CDK de staging se poate sintetiza
 
 **În afara etapei:** feed real, upload, plăți.
 
@@ -82,6 +86,7 @@ Etapele 8–12 pot fi reordonate parțial după prioritatea de business, cu cond
 - Profil propriu/altul, editare profil, avatar upload
 - Sesiuni și dispozitive
 - Setări cont + securitate + limbă
+- Country gate + age gate 16+ (sau pragul mai mare al țării)
 - Guest mode limitat
 
 **Acceptanță:**
@@ -90,7 +95,8 @@ Etapele 8–12 pot fi reordonate parțial după prioritatea de business, cu cond
 - Username duplicat e respins
 - Logout revocă sesiunea
 - Reset parola invalidează sesiunile vechi
-- Sub vârsta minimă nu se creează cont
+- Sub `min_app_age` al țării nu se creează cont
+- 16–17 ani intră ca adolescent, fără portofel
 - Ecranele au loading/error/offline
 
 ---
@@ -101,20 +107,20 @@ Etapele 8–12 pot fi reordonate parțial după prioritatea de business, cu cond
 
 **Livrabile:**
 
-- Cameră + import + editor de bază + copertă + publish form
-- Pre-signed upload S3
-- MediaConvert HLS + CloudFront
-- Status procesare pe profil
-- Player un clip, prefetch, calitate auto
+- Cameră max 8 minute + import max 1 oră / 8 GB + editor + copertă + publish
+- Multipart reluabil S3
+- Procesare fundal MediaConvert HLS + DASH + Rekognition
+- CloudFront global, player ABR
+- Status procesare pe profil + notificare
 - Drafturi locale
 
 **Acceptanță:**
 
-- Un clip de 15 s ajunge din telefon în profil, redabil prin CloudFront
+- Un clip filmat și un import lung ajung în profil, redabile HLS/DASH prin CloudFront
 - Originalul nu e public
-- Upload întrerupt se poate reîncerca
-- Clip peste limite e respins client + server
-- Stări uploading / processing / error sunt vizibile
+- Upload întrerupt se reia din părțile deja urcate
+- Filmarea peste 8 minute și importul peste 1 oră sau 8 GB sunt respinse client + server
+- Stări uploading / processing / error sunt vizibile; utilizatorul poate părăsi ecranul în timpul procesării
 
 ---
 
@@ -190,18 +196,20 @@ Etapele 8–12 pot fi reordonate parțial după prioritatea de business, cu cond
 
 ---
 
-## Etapa 7 — GDPR și setări complete
+## Etapa 7 — Confidențialitate, țări și setări complete
 
 **Dependențe:** Etapele 2–6 pentru exportul datelor existente.
 
 **Livrabile:**
 
-- Banner + jurnal consimțământ
+- Banner + jurnal consimțământ pe regimul țării
+- Matrice `country_policies` + seed
 - Inventarul complet din `02-settings-spec.md`
 - Export date
 - Ștergere cont cu grație și anonimizare
-- Restricții minori
-- Pagini legale versionate
+- Restricții adolescenți 16–17
+- Pagini legale versionate pe locale + țară/regim
+- i18n EN + RO complet pe modulele livrate
 
 **Acceptanță:**
 
@@ -270,7 +278,7 @@ Etapele 8–12 pot fi reordonate parțial după prioritatea de business, cu cond
 - Ledger coins/diamonds
 - Catalog cadouri + animație
 - Istoric
-- KYC + retragere (sau retragere închisă până la vendor — vezi întrebări)
+- KYC, formular fiscal, AML, screening sancțiuni, payout pe țară
 - Hold și reconciliere
 
 **Acceptanță:**
@@ -279,7 +287,9 @@ Etapele 8–12 pot fi reordonate parțial după prioritatea de business, cu cond
 - Cadoul scade coins și crește diamonds atomic
 - Soldul nu poate deveni negativ
 - Istoricul arată `balance_after`
-- Retragerea fără KYC e respinsă
+- Sub 18 ani portofelul e blocat
+- Retragerea fără KYC, tax profile, screening clear sau țară `available` e respinsă
+- Țările `waitlist`/`restricted`/`blocked` nu pot retrage
 
 ---
 
@@ -326,12 +336,12 @@ Etapele 8–12 pot fi reordonate parțial după prioritatea de business, cu cond
 
 ## Etapa 13 — Hardening și lansare
 
-**Dependențe:** etapele pe care le include scope-ul de lansare. Lansarea poate fi fără LIVE/portofel dacă business-ul alege un MVP mai mic — vezi Q-PROD-02.
+**Dependențe:** Etapele 1–12. Prima lansare publică include LIVE, portofel complet, upload 1 h, i18n EN/RO și compliance pe țări.
 
 **Livrabile:**
 
 - Teste de încărcare feed/upload
-- Play Console listing, privacy form, content rating
+- Play Console listing (`app.chamey.android`), privacy form, content rating, țări de distribuție
 - Runbook incidente
 - Backup restore drill
 - Revizie costuri vs `06`
@@ -379,11 +389,11 @@ flowchart LR
 
 ---
 
-## Scope MVP recomandat pentru prima lansare publică
+## Scope prima lansare publică [CONFIRMAT]
 
-Dacă se dorește lansare mai rapidă, MVP public poate include Etapele 1–7 + 13 redus, fără LIVE, portofel, puncte și transfer. Transferul și portofelul rămân obligatorii înainte de campanii de migrare creatori sau monetizare.
+Prima lansare include Etapele 1–13: social video, upload 8 min / 1 h, LIVE, portofel complet cu payout, puncte, transfer urmăritori, Studio, moderare, confidențialitate globală și compliance pe țări.
 
-Decizia de scope MVP este **[DESCHIS]** Q-PROD-02.
+Nu există variantă de lansare fără LIVE sau fără portofel.
 
 ---
 
@@ -397,3 +407,4 @@ O etapă e gata când:
 4. Endpoint-urile noi au rate limit și erori în envelope
 5. Nu s-au introdus secrete în repo
 6. Documentația `/docs` e actualizată dacă s-a schimbat contractul
+7. Etapa 1 nu începe fără „Aprobat”

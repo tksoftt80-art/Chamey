@@ -323,6 +323,7 @@ Fiecare componentă listează variante, stări și note de accesibilitate.
 
 - Card cu coins (amber) și diamonds (iris), tabular nums
 - Toggle hide balances
+- Stări gate: sub 18, țară fără payout, KYC necesar, hold AML/sancțiuni
 
 **`ChameyGiftTile`**
 
@@ -362,6 +363,13 @@ Fiecare componentă listează variante, stări și note de accesibilitate.
 **`ChameyProgress`**
 
 - Linear pentru upload; circular pentru splash/submit
+- Upload lung: progres total + stare „parte N”; procesare fundal: bară indeterminată + text localizat
+
+**`ChameyUploadBanner`**
+
+- Persistent cât timp există upload multipart sau job MediaConvert/Rekognition
+- Acțiuni: pauză, reia, anulează
+- Nu blochează navigarea în feed
 
 **`ChameyToastLive`**
 
@@ -440,7 +448,9 @@ Reduce motion:
 
 ## 9. Layout feed (specificație vizuală)
 
-- Video 9:16, crop center, fundal `ink.950`
+- Video 9:16 pentru clipurile verticale; clipurile importate landscape se redau letterboxed pe `ink.950`, fără crop distructiv
+- Player ABR: HLS preferat pe Android, DASH acceptat; calitate auto / data saver / high
+- Clipurile până la 1 oră au scrubber; clipurile scurte păstrează bara de 2 dp
 - Safe area: overlay-urile respectă status bar și gesture bar
 - Coloana de acțiuni: 12 dp de marginea dreaptă, gap 16
 - Descriere: max 2 rânduri collapsed, expand la tap
@@ -459,7 +469,7 @@ Reduce motion:
   - „Clipul tău se procesează. Te anunțăm când e gata.”
   - „Urmăritorii tăi vor primi o invitație. Nimic nu se mută fără acordul lor.”
 
-Limba implicită UI: română, cu engleză disponibilă.
+Limbi UI la lansare: **English + Română**. Fallback: English. Catalogul de string-uri este extensibil; layout-ul trebuie să suporte texte cu ~30% mai lungi decât EN. Notificările, emailurile și documentele legale folosesc același locale.
 
 ---
 
@@ -467,7 +477,7 @@ Limba implicită UI: română, cu engleză disponibilă.
 
 - Contrast text primary/canvas ≥ 4.5:1; large text ≥ 3:1.
 - Overlay pe video: scrim astfel încât textul alb să rămână AA pe cadre deschise.
-- Toate icon-only au `contentDescription` în română/engleză.
+- Toate icon-only au `contentDescription` localizat (EN/RO la lansare, alte limbi din catalog).
 - Ordinea TalkBack pe feed: video (stare play), username, descriere, like, comentarii, bookmark, share, sunet.
 - Nu se transmite informație doar prin culoare (LIVE are și label „LIVE”).
 - Hit target 48 dp.
@@ -493,6 +503,8 @@ Etapa 0 fixează token-urile și componentele. Înainte de polish UI în impleme
 - app icon adaptive (foreground/background)
 - set iconițe SVG
 - 6 ilustrații empty state
+- cataloage i18n EN + RO pentru toate `SCR-*`
+- ilustrații gate: vârstă, țară blocked, payout indisponibil
 - sunet scurt de gift (opțional)
 - motion spec în prototip (opțional)
 

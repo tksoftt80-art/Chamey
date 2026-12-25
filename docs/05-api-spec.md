@@ -2,8 +2,8 @@
 
 API-ul Chamey este expus prin **Amazon API Gateway**:
 
-- **REST** (`https://api.chamey.app/v1`) — Lambda, JSON
-- **WebSocket** (`wss://realtime.chamey.app`) — LIVE chat, DM typing/delivery, presence
+- **REST** (`https://api.<domeniu-confirmat>/v1`) — Lambda, JSON. Domeniul final este **[DESCHIS]**; până atunci exemplele folosesc `api.chamey.example`.
+- **WebSocket** (`wss://realtime.<domeniu-confirmat>`) — LIVE chat, DM typing/delivery, presence
 
 Autentificare: **Amazon Cognito User Pool**. Clientul trimite `Authorization: Bearer <access_token>`. Lambda validează JWT (issuer, audience, `token_use=access`, expirare) și mapează `sub` → `users.id`.
 
@@ -20,7 +20,8 @@ Acest document este contractul de produs. Path-urile și câmpurile sunt stabile
 | `Authorization` | Bearer access token; absent pe rutele publice |
 | `X-Request-Id` | UUID client; serverul îl generează dacă lipsește și îl întoarce |
 | `Idempotency-Key` | obligatoriu pe POST care creează bani, cadouri, upload complete, transfer, withdrawal |
-| `Accept-Language` | `ro` / `en` |
+| `Accept-Language` | `en` / `ro` la lansare; alte locale din `supported_locales`. Fallback `en` |
+| `X-Policy-Country` | opțional; serverul recalculează `policy_country`, nu se încrede orbește în client |
 | `X-App-Version` | semver client |
 | `X-Device-Id` | UUID dispozitiv |
 
@@ -76,7 +77,7 @@ Succes listă (cursor):
 | 404 | `NOT_FOUND` | resursă inexistentă sau invizibilă |
 | 409 | `CONFLICT` | stare incompatibilă (transfer deja activ, username cooldown) |
 | 409 | `IDEMPOTENCY_CONFLICT` | aceeași cheie, body diferit |
-| 422 | `BUSINESS_RULE` | sold insuficient, neeligibil LIVE, vârstă |
+| 422 | `BUSINESS_RULE` | sold insuficient, neeligibil LIVE, vârstă, țară fără payout, KYC/AML/sancțiuni |
 | 429 | `RATE_LIMITED` | prea multe cereri; header `Retry-After` |
 | 500 | `INTERNAL` | eroare neașteptată |
 | 503 | `UNAVAILABLE` | mentenanță / dependență down |
@@ -133,6 +134,8 @@ Request:
   "lastName": "Pop",
   "username": "ana.pop",
   "birthDate": "1998-04-12",
+  "declaredCountry": "RO",
+  "locale": "ro",
   "acceptedTermsVersion": "2026-12-01",
   "marketingOptIn": false
 }
@@ -149,7 +152,15 @@ Response `201`:
 }
 ```
 
-Erori: `VALIDATION_ERROR`, `CONFLICT` (email/username), `BUSINESS_RULE` (vârstă).
+Erori: `VALIDATION_ERROR`, `CONFLICT` (email/username), `BUSINESS_RULE` (vârstă sub `min_app_age` pe țară, țară `blocked`).
+
+### GET `/v1/compliance/policy?country=RO`
+
+Public. Întoarce praguri de vârstă, regim privacy, disponibilitate wallet/payout, locale legale.
+
+### GET `/v1/i18n/catalog?locale=ro&namespace=ui`
+
+Catalog versionat. 404 dacă locale nu e enabled; clientul cade pe `en`.
 
 ### POST `/v1/auth/verify-email`
 
@@ -288,8 +299,9 @@ Auth opțional. Response: listă de `FeedItem`.
     {
       "videoId": "...",
       "playback": {
-        "hlsUrl": "https://cdn.chamey.app/v/.../master.m3u8",
-        "coverUrl": "https://cdn.chamey.app/c/...jpg",
+        "hlsUrl": "https://cdn.example/v/.../master.m3u8",
+        "dashUrl": "https://cdn.example/v/.../manifest.mpd",
+        "coverUrl": "https://cdn.example/c/...jpg",
         "durationMs": 14200
       },
       "creator": { "id": "...", "username": "ana.pop", "avatarUrl": "...", "isFollowed": false },
@@ -363,6 +375,12 @@ Secțiuni home Discover.
 
 Inițiază upload. Idempotent.
 
+Limite [CONFIRMAT]:
+
+- `source=in_app`: `durationMs` ≤ 480000 (8 minute)
+- `source=import`: `durationMs` ≤ 3600000 (1 oră), `byteSize` ≤ 8589934592 (8 GB)
+- `byteSize` ≥ 16 MB sau `source=import` ⇒ `protocol=multipart` reluabil
+
 ```json
 {
   "filename": "clip.mp4",
@@ -370,34 +388,66 @@ Inițiază upload. Idempotent.
   "byteSize": 18432000,
   "durationMs": 15000,
   "width": 1080,
-  "height": 1920
+  "height": 1920,
+  "source": "in_app"
 }
 ```
 
-Response:
+Response multipart:
 
 ```json
 {
   "data": {
     "uploadId": "...",
     "videoId": "...",
-    "method": "PUT",
-    "url": "https://s3...",
-    "headers": { "Content-Type": "video/mp4" },
-    "expiresAt": "2026-12-25T01:00:00Z"
+    "protocol": "multipart",
+    "partSizeBytes": 8388608,
+    "s3UploadId": "...",
+    "expiresAt": "2026-12-27T00:00:00Z"
   }
 }
 ```
 
-Pentru fișiere mari: `multipart` cu `partUrls` (**[DESCHIS]** Q-TECH-03).
+### POST `/v1/uploads/{uploadId}/parts`
+
+Cere URL-uri pre-signed pentru un interval de părți.
+
+```json
+{ "partNumbers": [1, 2, 3] }
+```
+
+### GET `/v1/uploads/{uploadId}/parts`
+
+Listează părțile deja acceptate (etag + size), pentru resume după kill app sau rețea pierdută.
+
+### POST `/v1/uploads/{uploadId}/parts/{partNumber}/complete`
+
+Clientul raportează ETag după PUT-ul părții. Idempotent.
 
 ### POST `/v1/uploads/{uploadId}/complete`
 
-Confirmă că obiectul e în S3. Pornește MediaConvert + Rekognition.
+Închide multipart-ul sau PUT-ul. Pornește în fundal MediaConvert (HLS + DASH) + Rekognition. Răspuns imediat `processing`.
+
+### POST `/v1/uploads/{uploadId}/abort`
+
+Anulează sesiunea și AbortMultipartUpload.
 
 ### GET `/v1/uploads/{uploadId}`
 
-Status procesare.
+Status upload + procesare fundal.
+
+```json
+{
+  "data": {
+    "uploadId": "...",
+    "status": "processing",
+    "bytesReceived": 18432000,
+    "bytesExpected": 18432000,
+    "processingProgressPct": 42,
+    "moderationState": "not_scanned"
+  }
+}
+```
 
 ### POST `/v1/videos/{videoId}/publish`
 
@@ -694,16 +744,24 @@ Eligibilitate, sold diamonds, KYC, prag retragere.
 
 ### GET `/v1/wallet`
 
+403/`BUSINESS_RULE` dacă vârsta < 18.
+
 ```json
 {
   "data": {
     "coins": 240,
     "diamonds": 80,
     "diamondsHold": 0,
-    "points": 1250
+    "points": 1250,
+    "walletAvailability": "available",
+    "payoutAvailability": "available"
   }
 }
 ```
+
+### GET `/v1/wallet/eligibility`
+
+Vârstă, țară, KYC, tax, AML, sancțiuni, payout availability.
 
 ### GET `/v1/wallet/packages`
 
@@ -725,19 +783,38 @@ Serverul verifică la Google Play Developer API, apoi creditează ledger.
 
 ### GET `/v1/wallet/kyc`
 
+### GET `/v1/wallet/tax-profile`
+
+### POST `/v1/wallet/tax-profile`
+
+```json
+{
+  "taxResidence": "RO",
+  "personType": "individual",
+  "tin": "tokenized-or-vendor-collected",
+  "formType": "local_w8_equivalent"
+}
+```
+
+TIN-ul nu se loghează și nu se întoarce în clar.
+
 ### POST `/v1/wallet/payout-methods`
 
 ### GET `/v1/wallet/payout-methods`
 
 ### POST `/v1/wallet/withdrawals`
 
-Idempotent.
+Idempotent. Verifică 18+, KYC `approved`, tax profile `verified`, screening `clear`, AML fără hold, `payout_availability=available`.
 
 ```json
 { "diamonds": 10000, "payoutMethodId": "..." }
 ```
 
 ### GET `/v1/wallet/withdrawals?cursor=`
+
+### GET `/v1/wallet/payout-countries`
+
+Lista țărilor cu `payout_availability`, pentru UI și Studio.
 
 ---
 
@@ -763,7 +840,7 @@ Idempotent.
 
 ## 12. WebSocket realtime
 
-Conectare: `wss://realtime.chamey.app?token=<access_token>`.  
+Conectare: `wss://realtime.<domeniu-confirmat>?token=<access_token>`.
 API Gateway WebSocket + Lambda `$connect`, `$disconnect`, `$default`.  
 Connection id mapat în Redis: `userId → connections[]`.
 
@@ -820,9 +897,13 @@ API-ul consolei de moderatori este intern (`/internal/moderation/...`), autentif
 
 ## 14. GDPR
 
-### GET `/v1/legal/{docType}?locale=ro`
+### GET `/v1/legal/{docType}?locale=ro&country=RO`
 
-### POST `/v1/gdpr/consents`
+Alege pachetul pe locale + țară/regim. Fallback: același `docType`, locale `en`, `country` null.
+
+### POST `/v1/privacy/consents`
+
+Alias păstrat: `POST /v1/gdpr/consents`.
 
 ```json
 {
@@ -839,29 +920,39 @@ API-ul consolei de moderatori este intern (`/internal/moderation/...`), autentif
 
 Scrie `consent_events`. `necessary` este ignorat/forțat true.
 
-### GET `/v1/gdpr/consents`
+### GET `/v1/privacy/consents`
 
-Starea curentă + versiune politică.
+Alias: `GET /v1/gdpr/consents`. Starea curentă + versiune politică + regim.
 
-### GET `/v1/gdpr/consents/history?cursor=`
+### GET `/v1/privacy/consents/history?cursor=`
 
-### POST `/v1/gdpr/export`
+Alias: `GET /v1/gdpr/consents/history`.
 
-### GET `/v1/gdpr/export/{requestId}`
+### POST `/v1/privacy/export`
+
+Alias: `POST /v1/gdpr/export`.
+
+### GET `/v1/privacy/export/{requestId}`
+
+Alias: `GET /v1/gdpr/export/{requestId}`.
 
 Când `ready`, `downloadUrl` pre-signed.
 
-### POST `/v1/gdpr/delete`
+### POST `/v1/privacy/delete`
+
+Alias: `POST /v1/gdpr/delete`.
 
 ```json
 { "password": "...", "confirmation": "ȘTERGE" }
 ```
 
-### POST `/v1/gdpr/delete/cancel`
+### POST `/v1/privacy/delete/cancel`
 
-În perioada de grație.
+Alias: `POST /v1/gdpr/delete/cancel`. În perioada de grație.
 
-### GET `/v1/gdpr/requests?cursor=`
+### GET `/v1/privacy/requests?cursor=`
+
+Alias: `GET /v1/gdpr/requests`.
 
 ---
 
@@ -952,7 +1043,7 @@ Public, fără date interne.
 
 ### GET `/v1/config`
 
-Remote config: min app version, feature flags, limite upload, gift confirmation threshold.
+Remote config: min app version, feature flags, limite upload (8 min in-app, 1 h / 8 GB import, 16 MB prag multipart), gift confirmation threshold, locale-uri enabled, applicationId așteptat `app.chamey.android`.
 
 ### POST `/v1/support/tickets`
 
@@ -964,7 +1055,9 @@ Remote config: min app version, feature flags, limite upload, gift confirmation 
 | --- | --- |
 | SCR-SIGNUP | `POST /auth/signup` |
 | SCR-FEED-HOME | `GET /feed/for-you`, `GET /feed/following`, `POST /feed/events` |
-| SCR-PUBLISH | `POST /uploads`, `POST /uploads/{id}/complete`, `POST /videos/{id}/publish` |
+| SCR-PUBLISH | `POST /uploads`, parts multipart, `POST /uploads/{id}/complete`, `GET /uploads/{id}`, `POST /videos/{id}/publish` |
+| SCR-COUNTRY-GATE | `GET /compliance/policy` |
+| SCR-WALLET-WITHDRAW | `GET /wallet/eligibility`, `POST /wallet/withdrawals` |
 | SCR-PROFILE-OTHER | `GET /users/{username}`, `POST /users/{id}/follow` |
 | SCR-DM-THREAD | `GET/POST /dm/threads/{id}/messages` + WS |
 | SCR-LIVE-HOST | `POST /live/sessions`, WS live, `POST .../end` |
@@ -1026,3 +1119,6 @@ Transfer neverificat:
 - Paginarea este cursor-based pe listele lungi.
 - Erorile respectă envelope-ul unic.
 - WebSocket autentifică la connect și reautorizează subscribe pe canal LIVE/DM.
+- Upload-ul respectă 8 minute / 1 oră / 8 GB și resume multipart.
+- Portofelul și payout-ul aplică 18+, KYC, taxe, AML, sancțiuni și matricea de țară.
+- `Accept-Language` livrează EN/RO și cade pe EN.

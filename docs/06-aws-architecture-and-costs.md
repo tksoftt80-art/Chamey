@@ -2,19 +2,23 @@
 
 Arhitectura țintă pentru Chamey pe AWS, fluxurile principale, securitate, scalare și o estimare lunară pe trei praguri: **MVP**, **10.000 MAU**, **100.000 MAU**.
 
-Prețurile sunt listă publică, orientative, regiune de referință **eu-central-1 (Frankfurt)** unde există diferență față de us-east-1, altfel us-east-1. Nu includ TVA, support plan AWS, Google Play fee, KYC vendor sau salarii de moderare. Cursul și prețurile AWS se reconfirmă înainte de Etapa 1.
+Decizii confirmate: regiune principală **eu-central-1 (Frankfurt)**, **CloudFront global**, lansare globală, LIVE + portofel în v1, clipuri importate până la 1 oră, IaC **AWS CDK**, cont AWS al firmei cu alerte de buget. Costul nu reduce scope-ul v1; estimările de mai jos există pentru buget și alarme.
+
+Prețurile sunt listă publică, orientative. Nu includ TVA, support plan AWS, Google Play fee, KYC/AML/sanctions vendor sau salarii de moderare. Cursul și prețurile AWS se reconfirmă înainte de lansarea plătită.
 
 ---
 
 ## 1. Principii de arhitectură
 
 - Serverless first: API Gateway + Lambda + Aurora Serverless v2 până când un serviciu justifică alt model.
-- Media grea nu trece prin Lambda: clientul uploadează direct în S3 cu URL pre-signed; redarea vine din CloudFront.
+- Media grea nu trece prin Lambda: clientul uploadează direct în S3 (PUT mic sau multipart reluabil); redarea vine din CloudFront.
 - Sursa de adevăr relațională: Aurora PostgreSQL.
 - Redis: cache, rate limit, presence, typing, contoare fierbinți.
 - Evenimente: transactional outbox → EventBridge → SQS workers.
 - LIVE: Amazon IVS, nu un stack RTMP construit de la zero.
-- Date personale UE: regiune Frankfurt; CloudFront global pentru playback.
+- Date personale: regiune Frankfurt (`eu-central-1`); CloudFront global pentru playback HLS/DASH.
+- Infrastructura se descrie în AWS CDK, în monorepo.
+- Compliance pe țări (KYC, AML, sancțiuni, payout) rulează server-side; vezi `09-country-compliance.md`.
 
 ---
 
@@ -110,8 +114,10 @@ flowchart TB
 | RDS Proxy | pooling conexiuni Lambda → Aurora |
 | ElastiCache Redis | cache feed/profil, rate limit, typing, view counters, WS connections |
 | S3 | originale, renditions, coperți, export GDPR, replay LIVE |
-| MediaConvert | HLS ABR + thumbnail/preview + watermark download |
-| CloudFront | playback, imagini, signed URLs pentru conținut restricționat |
+| MediaConvert | HLS + DASH ABR + thumbnail/preview + watermark download |
+| CloudFront | playback global HLS/DASH, imagini, signed URLs pentru conținut restricționat |
+| AWS Budgets | alerte de buget pe contul firmei |
+| AWS CDK | provisioning IaC (documentat aici; codul apare abia după „Aprobat”) |
 | Rekognition | moderare video/imagine (nuditate, violență, etc.) |
 | IVS | ingest LIVE, transcodare live, playback low-latency, recording |
 | EventBridge | bus de domeniu (`video.uploaded`, `gift.sent`, `transfer.started`) |
@@ -146,11 +152,11 @@ sequenceDiagram
   participant CF as CloudFront
 
   App->>API: POST /v1/uploads
-  API->>DB: upload_jobs + video uploading
-  API-->>App: pre-signed PUT
-  App->>S3: upload original
+  API->>DB: upload_sessions + video uploading
+  API-->>App: multipart UploadId + part URLs
+  App->>S3: upload parts (resume dacă e nevoie)
   App->>API: POST /uploads/{id}/complete
-  API->>MC: start HLS job
+  API->>MC: start HLS + DASH job
   API->>Rek: start video moderation
   MC->>S3: renditions + cover candidates
   Rek-->>API: labels
@@ -167,21 +173,22 @@ sequenceDiagram
 
 Pași:
 
-1. Validare tip, mărime, durată, sancțiuni, email verificat.
-2. Pre-signed URL, prefix `uploads/{userId}/{videoId}/original`.
-3. Complete: verifică HEAD S3 (size, checksum dacă e trimis).
-4. MediaConvert: HLS 360/540/720/1080 după sursă, 30 fps cap, AAC audio.
-5. Rekognition Video: `StartContentModeration`; praguri conservative; orice label peste prag → coadă umană, nu publicare automată.
-6. Coperta trece prin Rekognition Image.
-7. CloudFront servește doar renditions, nu originalele. Origin Access Control pe S3.
-8. Notificare creator: procesat / respins / în review.
+1. Validare tip, mărime, durată, sancțiuni comunitate, email verificat. Limite: in-app ≤ 8 min; import ≤ 1 oră și ≤ 8 GB.
+2. Sesiune upload: PUT pentru fișiere mici in-app; **multipart reluabil** pentru import și orice fișier ≥ 16 MB. Prefix `uploads/{userId}/{videoId}/original`. Părți de 8 MiB. Sesiune 48 h.
+3. Resume: clientul cere `GET /parts` și reurcă doar părțile lipsă.
+4. Complete: CompleteMultipartUpload + HEAD S3 (size, checksum dacă e trimis).
+5. Procesare în fundal: MediaConvert HLS + DASH 360/540/720/1080 după sursă, 30 fps cap, AAC audio. Unde e posibil, CMAF/fMP4 ca să nu dublăm inutil storage-ul.
+6. Rekognition Video: `StartContentModeration`; praguri conservative; orice label peste prag → coadă umană. Pentru clipuri lungi, job-ul rămâne asincron; progresul e vizibil în app.
+7. Coperta trece prin Rekognition Image.
+8. CloudFront global servește doar renditions, nu originalele. Origin Access Control pe S3.
+9. Notificare creator: procesat / respins / în review.
 
 ### 4.2 Feed și redare
 
 1. Client cere `/feed/for-you`.
 2. Lambda citește candidate din Redis (precompute) + Aurora (Following).
 3. Ranking aplică semnale, negative signals, restricted mode, blocks.
-4. Răspunsul conține URL-uri CloudFront HLS, nu S3.
+4. Răspunsul conține URL-uri CloudFront HLS și DASH, nu S3.
 5. Player-ul face prefetch după setarea de stocare.
 6. Evenimentele de watch se trimit batch; worker-ul scrie `watch_events` și actualizează agregate.
 
@@ -275,7 +282,8 @@ Step Functions:
 - Originalele video nu sunt publice.
 - Signed cookies pentru clipuri `followers` / `private`.
 - Cognito: parole compromise check, lockout, email verification obligatorie pentru write social.
-- WAF pe API și CloudFront.
+- WAF pe API și CloudFront, inclusiv geo block pentru țările `app_access = blocked`.
+- Screening sancțiuni înainte de payout; hold dacă vendorul e indisponibil.
 - Criptare în tranzit TLS; at rest KMS.
 - Audit: `auth_events`, `ledger_entries`, `consent_events`, `follower_transfer_audit`, `moderation_actions`.
 - Backup și restore testat.
@@ -303,42 +311,46 @@ Feed-ul For You la 100k MAU nu se calculează full-scan în request: job-uri pre
 
 ## 7. Ipoteze de trafic pentru costuri
 
-Ipoteze comune, de ajustat după beta:
+Ipoteze actualizate pentru lansare globală, LIVE + portofel în v1, filmare ≤ 8 min și import ≤ 1 oră. De ajustat după beta.
 
 | Ipoteză | MVP | 10.000 MAU | 100.000 MAU |
 | --- | --- | --- | --- |
 | MAU | 1.000 | 10.000 | 100.000 |
 | DAU / MAU | 25% | 30% | 30% |
 | DAU | 250 | 3.000 | 30.000 |
-| Minute vizionate / DAU / zi | 25 | 30 | 35 |
+| Minute vizionate / DAU / zi | 28 | 34 | 40 |
 | Bitrate mediu playback | 1.2 Mbps | 1.5 Mbps | 1.6 Mbps |
 | Clipuri noi / zi | 40 | 400 | 4.000 |
-| Durată medie clip | 18 s | 20 s | 22 s |
+| Mix durată | 90% in-app ~45 s; 10% import ~8 min | idem | idem |
+| Durată medie sursă | ~1.5 min | ~1.5 min | ~1.6 min |
 | LIVE ore host / zi | 2 | 20 | 150 |
 | Spectatori medii / LIVE | 8 | 15 | 25 |
 | Mesaje DM / DAU / zi | 2 | 4 | 5 |
 | Regiune date | eu-central-1 | eu-central-1 | eu-central-1 |
-| Playback | CloudFront EU | CloudFront EU | CloudFront EU + NA mic |
+| Playback | CloudFront global | CloudFront global | CloudFront global |
+| Mix trafic CDN | 40% EU, 30% NA, 20% APAC, 10% alte | idem | idem |
 
 ### 7.1 Trafic video VOD estimat
 
 Formula: `DAU × minute/zi × 30 × bitrate_Mbps × 60 / 8 / 1024` ≈ GB/lună.
 
-- MVP: 250 × 25 × 30 × 1.2 × 60 / 8 / 1024 ≈ **1.650 GB/lună**
-- 10k: 3000 × 30 × 30 × 1.5 × 60 / 8 / 1024 ≈ **29.700 GB/lună**
-- 100k: 30000 × 35 × 30 × 1.6 × 60 / 8 / 1024 ≈ **369.000 GB/lună**
+- MVP: 250 × 28 × 30 × 1.2 × 60 / 8 / 1024 ≈ **1.850 GB/lună**
+- 10k: 3000 × 34 × 30 × 1.5 × 60 / 8 / 1024 ≈ **33.600 GB/lună**
+- 100k: 30000 × 40 × 30 × 1.6 × 60 / 8 / 1024 ≈ **422.000 GB/lună**
 
-CloudFront pay-as-you-go EU: ~0.085 USD/GB primele 10 TB, apoi trepte mai mici. La 100k MAU, CDN-ul domină factura. Un plan CloudFront flat-rate sau commit poate schimba cifra; estimarea de mai jos folosește pay-as-you-go conservator pe trepte.
+CloudFront pay-as-you-go: ~0.085 USD/GB EU/US pe primele trepte; APAC și America de Sud sunt mai scumpe. Pentru lansare globală folosim un blend ~0.095 USD/GB. La 100k MAU, CDN-ul domină factura.
 
 ### 7.2 Transcodare
 
-Minute output ≈ minute sursă × număr renditions. Presupunem 3 renditions medii.
+Minute sursă × ~3.5 rendition-echivalent (HLS + DASH, cu CMAF unde se poate).
 
-- MVP: 40 × 0.3 min × 30 × 3 ≈ 1.080 min output. Mix Basic HD ~0.015 USD/min → **~20–40 USD**
-- 10k: 400 × 0.33 × 30 × 3 ≈ 12.000 min → **~200–350 USD**
-- 100k: 4000 × 0.37 × 30 × 3 ≈ 133.000 min → **~2.000–3.500 USD**
+- MVP: 40 × 1.5 × 30 ≈ 1.800 min sursă → **~90–140 USD**
+- 10k: 400 × 1.5 × 30 ≈ 18.000 min → **~900–1.400 USD**
+- 100k: 4000 × 1.6 × 30 ≈ 192.000 min → **~9.000–14.000 USD**
 
-### 7.3 LIVE (IVS)
+Un singur import de 1 oră costă cât zeci de clipuri scurte; mixul de 10% importuri trage media în sus.
+
+### 7.3 LIVE (IVS) — inclus în v1
 
 Prețuri orientative: input Standard ~2 USD/oră; output HD ~0.072 USD/viewer-oră.
 
@@ -346,98 +358,114 @@ Prețuri orientative: input Standard ~2 USD/oră; output HD ~0.072 USD/viewer-or
 - 10k: 20 × 30 × 2 = 1.200; 20 × 15 × 30 × 0.072 ≈ 648 → **~1.850 USD**
 - 100k: 150 × 30 × 2 = 9.000; 150 × 25 × 30 × 0.072 ≈ 8.100 → **~17.100 USD**
 
-Dacă se folosește IVS Basic pentru host-uri mici, input-ul scade, dar ABR-ul live dispare. Recomandare: Standard pentru calitate.
+Recomandare: IVS Standard pentru ABR live.
 
 ### 7.4 Rekognition
 
-Video moderation se taxează pe minut analizat. Ordin de mărime: ~0.10 USD/minut (de reconfirmat pe pagina oficială la implementare).
+~0.10 USD/minut analizat (de reconfirmat).
 
-- MVP: 40 × 0.3 × 30 ≈ 360 min → **~36 USD**
-- 10k: ~4.000 min → **~400 USD**
-- 100k: ~44.000 min → **~4.400 USD**
+- MVP: ~1.800 min → **~180 USD**
+- 10k: ~18.000 min → **~1.800 USD**
+- 100k: ~192.000 min → **~19.200 USD**
 
-Optimizare ulterioară: eșantionare cadre + Rekognition Image pentru clipuri scurte, dacă politica de moderare o permite. Până atunci, estimarea rămâne pe Video.
+Clipurile de 1 oră fac moderarea video una dintre liniile mari. Optimizare ulterioară: proxy low-res pentru analiză, fără a scoate moderarea din v1.
+
+### 7.5 Portofel
+
+Cost AWS incremental mic (Lambda, Aurora, ledger). Costurile KYC/AML/payout sunt în afara AWS.
 
 ---
 
 ## 8. Estimare costuri lunare AWS
 
-Cifrele sunt **ordine de mărime**, rotunjite. Scopul este bugetarea, nu factura exactă.
+Cifrele sunt **ordine de mărime**, rotunjite. Scope-ul v1 include LIVE, portofel, upload 1 h și trafic global. Costul nu taie aceste funcții.
 
 ### 8.1 MVP (~1.000 MAU)
 
 | Linie | USD / lună | Note |
 | --- | --- | --- |
 | Cognito | 0–25 | free tier MAU probabil suficient |
-| API Gateway REST + WS | 15–40 | trafic mic |
-| Lambda | 10–30 | |
-| Aurora Serverless v2 + storage + Proxy | 80–160 | 0.5–2 ACU mediu, eu-central-1 mai scump decât us-east-1 |
-| ElastiCache | 15–30 | nod mic |
-| S3 storage + requests | 10–25 | |
-| CloudFront VOD | 80–160 | ~1.6 TB, după 1 TB free |
-| MediaConvert | 20–40 | |
-| Rekognition | 30–50 | |
-| IVS | 120–200 | chiar și LIVE puțin costă |
-| OpenSearch | 30–70 | cel mai mic nod util |
+| API Gateway REST + WS | 20–50 | WS pentru LIVE + DM |
+| Lambda | 15–40 | include workers media și wallet |
+| Aurora Serverless v2 + storage + Proxy | 80–160 | eu-central-1 |
+| ElastiCache | 15–30 | |
+| S3 storage + requests | 25–60 | originale mai lungi + HLS/DASH |
+| CloudFront VOD global | 100–190 | ~1.8 TB, blend global |
+| MediaConvert | 90–140 | HLS + DASH |
+| Rekognition | 150–220 | durată medie mai mare |
+| IVS | 120–200 | LIVE în v1 |
+| OpenSearch | 30–70 | |
 | SQS/SNS/EventBridge/SES | 5–15 | |
-| WAF + CloudWatch + KMS + Backup | 25–50 | |
+| WAF + CloudWatch + KMS + Backup + Budgets | 25–55 | |
 | Step Functions | 1–5 | |
-| **Total MVP** | **~450–900** | fără LIVE, podeaua scade cu ~150 |
+| **Total MVP** | **~700–1.250** | v1 complet, trafic mic |
 
 ### 8.2 10.000 MAU
 
 | Linie | USD / lună | Note |
 | --- | --- | --- |
-| Cognito | 0–50 | 10k MAU aproape de free/low tier, de verificat SKU |
-| API Gateway | 80–150 | |
-| Lambda | 80–180 | |
+| Cognito | 0–50 | |
+| API Gateway | 100–180 | |
+| Lambda | 100–220 | |
 | Aurora + Proxy + reader | 250–450 | |
 | ElastiCache | 50–90 | |
-| S3 | 40–80 | acumulare renditions |
-| CloudFront VOD | 2.200–2.700 | ~30 TB |
-| MediaConvert | 200–350 | |
-| Rekognition | 350–500 | |
+| S3 | 80–160 | |
+| CloudFront VOD global | 2.800–3.500 | ~34 TB blend |
+| MediaConvert | 900–1.400 | |
+| Rekognition | 1.500–2.100 | |
 | IVS | 1.600–2.100 | |
 | OpenSearch | 120–220 | |
 | Cozi / email / push | 20–40 | |
-| WAF / logs / KMS / Backup / GuardDuty | 80–150 | |
-| **Total 10k MAU** | **~5.200–7.100** | CDN + LIVE ≈ 70%+ |
+| WAF / logs / KMS / Backup / GuardDuty / Budgets | 80–160 | |
+| **Total 10k MAU** | **~7.600–10.700** | CDN + LIVE + moderare |
 
 ### 8.3 100.000 MAU
 
 | Linie | USD / lună | Note |
 | --- | --- | --- |
-| Cognito | 400–1.200 | depinde de SKU Essentials vs Lite |
+| Cognito | 400–1.200 | |
 | API Gateway | 600–1.200 | |
-| Lambda | 700–1.500 | |
+| Lambda | 800–1.700 | |
 | Aurora + readers + Proxy | 1.200–2.500 | |
 | ElastiCache | 200–400 | |
-| S3 | 300–700 | |
-| CloudFront VOD | 18.000–26.000 | ~360 TB, trepte volum |
-| MediaConvert | 2.000–3.500 | |
-| Rekognition | 3.500–5.000 | |
+| S3 | 600–1.200 | |
+| CloudFront VOD global | 24.000–34.000 | ~422 TB blend global |
+| MediaConvert | 9.000–14.000 | |
+| Rekognition | 16.000–22.000 | |
 | IVS | 15.000–19.000 | |
 | OpenSearch | 400–800 | |
 | Cozi / email / push | 80–150 | |
-| WAF / logs / KMS / Backup / GuardDuty | 300–600 | |
-| **Total 100k MAU** | **~43.000–63.000** | sensibil la minute vizionate și ore LIVE |
+| WAF / logs / KMS / Backup / GuardDuty / Budgets | 300–600 | |
+| **Total 100k MAU** | **~69.000–99.000** | sensibil la minute vizionate, importuri lungi și LIVE |
 
 ### 8.4 Ce mișcă factura cel mai mult
 
-1. Minute vizionate × bitrate (CloudFront)
+1. Minute vizionate × bitrate × mix geografic (CloudFront)
 2. Ore LIVE × spectatori (IVS)
-3. Minute moderate / transcodate
+3. Minute moderate / transcodate, mai ales importurile lungi
 4. Aurora doar după ce compute-ul media e sub control
 
-Leviere:
+Leviere care **nu** scot funcții din v1:
 
 - data saver default pe mobile
 - cap 720p pe rețea celulară
-- HLS eficient, nu MP4 progresiv
+- CMAF pentru HLS+DASH
 - cache CloudFront lung pe renditions imuabile
-- Rekognition pe proxy low-res pentru moderare
-- eligibilitate LIVE ca să nu existe canale goale
+- Rekognition pe proxy low-res
+- eligibilitate LIVE
 - IVS recording doar dacă replay e on
+
+### 8.5 Alerte de buget
+
+Contul AWS al firmei are **AWS Budgets** pe `dev`, `staging`, `prod` și pe costul total lunar.
+
+Alarme recomandate până la confirmarea pragurilor exacte (**[DESCHIS]** Q-TECH-09):
+
+- 50% / 80% / 100% din bugetul lunar aprobat
+- anomalie zilnică CloudFront, MediaConvert, Rekognition, IVS
+- notificare email + SNS către owner-ul de billing
+
+Pragurile în USD rămân de confirmat de proprietar. Lipsa pragurilor nu blochează documentația; le configurează Etapa 1 după „Aprobat”.
 
 ---
 
@@ -445,7 +473,7 @@ Leviere:
 
 - Google Play: comision IAP (de regulă 15% în programele pentru dezvoltatori mici, de confirmat)
 - FCM: de regulă fără cost Google pentru volumul uzual
-- Furnizor KYC / payout
+- Furnizor KYC / payout / screening sancțiuni / AML
 - Domeniu, certificate (ACM e gratuit)
 - Moderatori umani
 - Texte legale / DPO
@@ -467,7 +495,7 @@ Etapa 0 nu creează aceste medii.
 
 ## 11. Observabilitate minimă
 
-- Alarmă 5xx API, latency p95 feed, DLQ depth, Aurora ACU/CPU, Redis evictions, MediaConvert failures, Rekognition failures, IVS ingest errors, ledger imbalance (sumă credite/debite), GDPR job overdue.
+- Alarmă 5xx API, latency p95 feed, DLQ depth, Aurora ACU/CPU, Redis evictions, MediaConvert failures, Rekognition failures, IVS ingest errors, ledger imbalance (sumă credite/debite), privacy job overdue, AML/sanctions hold backlog, AWS Budgets.
 - Dashboard: MAU/DAU, upload success, time-to-publish, gift success, transfer accept rate.
 - Log retention: 30 zile app, 18 luni auth/audit după politică.
 
@@ -481,3 +509,6 @@ Etapa 0 nu creează aceste medii.
 - Transferul are fan-out asincron și accept per urmăritor.
 - Există DLQ pe fiecare coadă critică.
 - Estimarea de costuri este revizuită cu calculatorul AWS înainte de lansarea plătită.
+- Upload-ul de 1 oră este multipart reluabil; redarea este HLS/DASH prin CloudFront global.
+- LIVE și portofelul sunt în arhitectura v1.
+- Alertele de buget există pe contul AWS al firmei.

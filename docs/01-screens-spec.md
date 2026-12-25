@@ -53,6 +53,10 @@ Deep link-uri:
 - Comentariu: 1–500 caractere.
 - Mesaj DM: 1–2.000 caractere (text); media separat.
 - Hashtag: 2–50 caractere, fără spații.
+- Video filmat în aplicație: maximum **8 minute** (480.000 ms).
+- Video încărcat din telefon: maximum **1 oră** (3.600.000 ms) și maximum **8 GB**.
+- Upload import / fișiere ≥ 16 MB: **multipart reluabil** S3.
+- UI: toate textele vin din catalog i18n; limbi de start **EN + RO**.
 
 ### 1.4 Acces
 
@@ -60,8 +64,9 @@ Deep link-uri:
 | --- | --- |
 | Guest | Poate vedea feed public limitat, profiluri publice, clipuri publice; like/comentariu/follow cer cont |
 | Auth | Utilizator autentificat, email verificat pentru acțiuni sociale și upload |
-| Creator | Auth + eligibilitate Studio (orice cont poate intra în Studio de bază; monetizarea cere condiții) |
-| LiveHost | Auth + reguli de eligibilitate LIVE |
+| Creator | Auth + eligibilitate Studio (orice cont poate intra în Studio de bază; monetizarea cere 18+ și politici de țară) |
+| LiveHost | Auth + 18+ + reguli de eligibilitate LIVE |
+| WalletUser | Auth + 18+ + `wallet_availability = available` pe țara de politică |
 | ModeratorApp | Rol intern, nu ecran în aplicația publică (consolă separată, în afara acestui document de ecrane mobile, menționată doar ca destinație a rapoartelor) |
 
 ---
@@ -70,7 +75,7 @@ Deep link-uri:
 
 ### SCR-SPLASH — Splash
 
-- **Scop:** inițializare, verificare sesiune, remote config, temă.
+- **Scop:** inițializare, verificare sesiune, remote config, temă, locale (EN/RO sau fallback EN), `policy_country`.
 - **Navigare:** sesiune validă → SCR-FEED-HOME; sesiune lipsă → SCR-WELCOME; sesiune expirată → SCR-LOGIN cu mesaj.
 - **Stări:** loading (logo + progress discret); error (eșec config critic → retry); offline (dacă există sesiune cache, intră în feed offline; altfel ecran offline cu retry).
 
@@ -80,23 +85,30 @@ Deep link-uri:
 - **Linkuri:** Termeni, Confidențialitate, Cookie-uri/consimțământ.
 - **Validări:** înainte de guest, se afișează bannerul de consimțământ dacă nu există o decizie salvată.
 
-### SCR-CONSENT — Consimțământ GDPR (primă lansare)
+### SCR-COUNTRY-GATE — Țară și disponibilitate
 
-- **Acțiuni:** Accept toate, Doar necesare, Personalizează.
+- **Câmp:** țara de reședință (listă ISO), precompletată din semnalele dispozitivului, editabilă.
+- **Efect:** încarcă `country_policies`; dacă `app_access = blocked`, ecran de indisponibilitate.
+- **Stări:** loading politici; error retry; țară nesusținută.
+
+### SCR-CONSENT — Consimțământ confidențialitate (primă lansare)
+
+- **Acțiuni:** Accept toate, Doar necesare, Personalizează. În regim CCPA/CPRA apare și „Do Not Sell or Share”.
 - **Categorii:** necesare (mereu on), funcționale, analitice, personalizare feed avansată, marketing.
+- **Texte:** pachet legal pe `locale` + `privacy_regime` (GDPR UE/SEE, UK GDPR, CCPA/CPRA, LGPD etc.).
 - **Stări:** submitting la salvare; error dacă salvarea eșuează — se reîncearcă, nu se continuă cu tracking neesențial.
 - **Navigare:** după salvare → ecranul anterior sau Welcome.
 
 ### SCR-AGE-GATE — Confirmare vârstă
 
 - **Câmp:** data nașterii.
-- **Reguli:** sub 13 ani — blocare (sau vârsta minimă legală din **[DESCHIS]** Q-LEG-01); 13–17 — cont adolescent cu restricții; 18+ — cont standard.
+- **Reguli [CONFIRMAT]:** prag global **16+** pentru aplicație, ridicat dinamic dacă `country_policies.min_app_age` e mai mare. Sub prag — blocare. De la prag până la 17 — cont adolescent cu restricții. **18+** — cont standard, singurul care poate accesa portofelul.
 - **Validări:** dată validă, nu în viitor, vârstă plauzibilă (< 120).
 - **Stări:** error de validare inline.
 
 ### SCR-SIGNUP — Înregistrare
 
-- **Câmpuri:** prenume, nume, username, email, parolă, confirmare parolă, bifă Termeni + Confidențialitate (obligatorie), bifă marketing (opțională, nebifată).
+- **Câmpuri:** prenume, nume, username, email, parolă, confirmare parolă, țară (dacă nu e deja setată), bifă Termeni + Confidențialitate pe pachetul țării (obligatorie), bifă marketing (opțională, nebifată).
 - **Acțiuni:** Continuă, Autentificare, Arată/ascunde parola.
 - **Validări:** toate câmpurile obligatorii; username disponibil (debounce 400 ms); email nefolosit; parolele coincid; parolele respectă politica; Termenii acceptați.
 - **Stări:** checking_username; username_taken; email_taken; submitting; error rețea; success → SCR-VERIFY-EMAIL.
@@ -160,7 +172,7 @@ Deep link-uri:
 ### SCR-FEED-HOME — Feed principal
 
 - **Tab-uri sus:** For You, Following. Ultimul tab folosit se reține local.
-- **Player:** un clip pe ecran, swipe vertical, autoplay, loop, tap = pauză/play, dublu-tap = like, long-press = meniu (Nu mă interesează, Raportează, Salvează, Copiază link).
+- **Player:** un clip pe ecran, swipe vertical, autoplay, loop pe clipurile scurte, tap = pauză/play, dublu-tap = like, long-press = meniu (Nu mă interesează, Raportează, Salvează, Copiază link). Streaming adaptiv HLS (DASH ca alternativă) din CloudFront. Clipurile lungi (până la 1 oră) au scrubber și nu fac loop automat.
 - **Overlay:** avatar creator, username, follow, descriere expandabilă, hashtag-uri, sunet, like, comentarii, bookmark, share, cadou (dacă e activ).
 - **Gesturi:** swipe stânga pe clip → profil creator; swipe dreapta → înapoi dacă s-a venit din alt ecran.
 - **Prefetch:** următoarele 2–3 clipuri pe Wi-Fi; 1 pe date mobile (configurabil în Setări → Stocare).
@@ -232,14 +244,14 @@ Deep link-uri:
 
 ### SCR-CAMERA — Cameră
 
-- **Controale:** flip cameră, flash, timer 3/10 s, viteză 0.5x–3x, durată max 15/60/180 s (**[DESCHIS]** Q-PROD-01), filtre de culoare de bază, grilă, beauty ușor (off implicit).
+- **Controale:** flip cameră, flash, timer 3/10 s, viteză 0.5x–3x, durată max **8 minute** [CONFIRMAT], selector 15 s / 60 s / 3 min / 8 min, filtre de culoare de bază, grilă, beauty ușor (off implicit).
 - **Acțiuni:** înregistrează, oprește, șterge ultimul segment, continuă, închide (confirmare dacă există material).
 - **Stări:** permission_denied (CTA către setările Android), recording, paused, error cameră.
 
 ### SCR-IMPORT — Import galerie
 
 - **Conținut:** grid video, multi-select pentru concatenare simplă, durată totală.
-- **Validări:** format suportat (mp4, mov, webm), durată în limite, fișier ≤ limita de upload (**[DESCHIS]** Q-TECH-03), rezoluție minimă 480p recomandată.
+- **Validări [CONFIRMAT]:** format suportat (mp4, mov, webm), durată ≤ **1 oră**, fișier ≤ **8 GB**, rezoluție minimă 480p recomandată. Peste limite: mesaj clar cu durata/mărimea detectată.
 - **Empty:** „Niciun video în galerie”.
 - **Permission denied:** explicație + buton setări.
 
@@ -260,17 +272,18 @@ Deep link-uri:
 - **Acțiuni:** Publică, Salvează draft, Programează.
 - **Validări:** video prezent; descriere ≤ 2.200; max 30 hashtag-uri; programare în viitor, max 30 zile.
 - **Flux upload:**
-  1. Client cere URL-uri pre-signed.
-  2. Upload direct în S3 (progress).
-  3. Confirmare upload.
-  4. Backend pornește MediaConvert + Rekognition.
-  5. Clipul apare ca „În procesare” pe profil.
-- **Stări:** uploading (procent, pauză/anulare), processing, published, rejected_auto (motiv generic + detalii în notificări), error (retry fără re-editare dacă S3 a reușit).
-- **Offline:** draft local; publicarea așteaptă rețea.
+  1. Client cere sesiune de upload. Sub 16 MB se poate folosi PUT pre-signed; importurile și fișierele ≥ 16 MB folosesc **multipart reluabil**.
+  2. Upload direct în S3 pe părți; progres pe parte și total; pauză / reluare după kill app sau pierdere rețea.
+  3. Confirmare upload (complete multipart).
+  4. Backend pornește în fundal MediaConvert (HLS + DASH) + Rekognition.
+  5. Clipul apare ca „În procesare” pe profil; utilizatorul poate părăsi ecranul.
+  6. Notificare când procesarea și moderarea automată s-au încheiat.
+- **Stări:** uploading (procent, pauză/reluare/anulare), processing (procent job dacă e disponibil), published, rejected_auto (motiv generic + detalii în notificări), error (retry fără re-editare dacă S3 a reușit; resume dacă multipart e incomplet).
+- **Offline:** draft local; upload-ul se reia la reconectare din părțile deja urcate.
 
 ### SCR-UPLOAD-PROGRESS — Progres global
 
-- Banner sau ecran mic cu job-urile active; tap → detaliu.
+- Banner sau ecran mic cu job-urile active (upload multipart + procesare fundal); tap → detaliu cu părți urcate, ETA orientativ, anulare.
 
 ### SCR-DRAFTS — Drafturi
 
@@ -404,7 +417,7 @@ Interacțiunile apar pe feed, profil, comentarii și notificări. Ecrane dedicat
 
 ### SCR-LIVE-ELIGIBILITY — Eligibilitate
 
-- Afișează condițiile: vârstă, vechime cont, follow-eri minimi, fără sancțiuni active, telefon verificat dacă e cerut (**[DESCHIS]** Q-LIVE-01).
+- Afișează condițiile: **18+**, vechime cont, follow-eri minimi, fără sancțiuni active, țară cu app allowed, telefon verificat dacă e cerut (**[DESCHIS]** Q-LIVE-01).
 - Dacă e neeligibil: listă condiții bifate/nebifate.
 
 ### SCR-LIVE-SETUP — Pregătire LIVE
@@ -422,7 +435,7 @@ Interacțiunile apar pe feed, profil, comentarii și notificări. Ecrane dedicat
 
 ### SCR-LIVE-VIEWER — Vizionare LIVE
 
-- Player, titlu, gazdă, follow, spectatori, chat, like-uri (tap-uri inimioare), cadouri, share, raportare, ieșire.
+- Player, titlu, gazdă, follow, spectatori, chat, like-uri (tap-uri inimioare), cadouri (doar 18+ și portofel disponibil), share, raportare, ieșire.
 - **Swipe vertical:** următorul LIVE recomandat.
 - **Stări:** loading stream, live, host_ended, kicked, geo_blocked, error.
 
@@ -434,6 +447,7 @@ Interacțiunile apar pe feed, profil, comentarii și notificări. Ecrane dedicat
 ### SCR-LIVE-GIFTS — Catalog cadouri
 
 - Grid cadouri cu preț în coins, sold curent, cumpără coins dacă sold insuficient.
+- Sub 18 ani sau țară fără portofel: catalog vizibil opțional, trimiterea blocată cu explicație.
 - **Confirmare** la cadouri scumpe (prag configurabil).
 - **Success:** animație + mesaj în chat.
 
@@ -495,12 +509,16 @@ Interacțiunile apar pe feed, profil, comentarii și notificări. Ecrane dedicat
 
 ### SCR-WALLET-HOME — Portofel
 
+- Disponibil în prima lansare [CONFIRMAT].
+- Gate: 18+, KYC/AML/sancțiuni după acțiune, `wallet_availability`.
 - Sold coins, sold diamonds (dacă e creator), puncte (scurtătură), istoric recent.
 - CTA: Cumpără coins, Retrage diamonds, Vezi puncte.
+- Sub 18: `SCR-WALLET-AGE-BLOCK`. Țară restricted/blocked: `SCR-WALLET-PAYOUT-UNAVAILABLE` sau portofel indisponibil.
 
 ### SCR-WALLET-BUY — Cumpără coins
 
-- Pachete IAP Google Play, preț localizat, bonus eventual.
+- Pachete IAP Google Play, preț localizat cu taxe afișate de Play, bonus eventual.
+- Doar 18+ și țară cu portofel disponibil.
 - **Flux:** selectează pachet → Google Play Billing → confirmare server → credit ledger.
 - **Stări:** pending_store, pending_server, success, cancelled, error, already_processed (idempotent).
 - **Offline:** blocat.
@@ -512,15 +530,34 @@ Interacțiunile apar pe feed, profil, comentarii și notificări. Ecrane dedicat
 
 ### SCR-WALLET-WITHDRAW — Retragere diamonds
 
-- Condiții: KYC aprobat, prag minim, perioadă de hold, metodă de plată.
-- Câmpuri: sumă, metodă, confirmare.
-- **Stări:** submitted, in_review, paid, rejected.
+- Condiții: 18+, KYC aprobat, formular fiscal complet, screening sancțiuni `clear`, fără caz AML deschis, țară `payout_availability = available`, prag minim, hold, metodă de plată.
+- Câmpuri: sumă, metodă, confirmare; afișează brut, reținere, net.
+- Dacă payout e `waitlist`/`restricted`: `SCR-WALLET-PAYOUT-UNAVAILABLE`.
+- **Stări:** submitted, in_review, aml_hold, sanctions_hold, paid, rejected.
 
 ### SCR-WALLET-KYC — Verificare identitate creator
 
 - Date legale, document, selfie/liveness dacă e cerut de furnizor.
-- Explicație GDPR + temei legal.
+- Explicație de confidențialitate pe regimul țării + temei legal.
 - **Stări:** not_started, pending, approved, rejected, needs_more_info.
+
+### SCR-WALLET-TAX — Formular fiscal creator
+
+- Rezidență fiscală, identificator fiscal, tip persoană.
+- Necesar înainte de prima retragere.
+- **Stări:** incomplete, submitted, verified, rejected.
+
+### SCR-WALLET-AGE-BLOCK — Portofel indisponibil sub 18
+
+- Explicație: portofelul, cadourile plătite și retragerea cer 18+.
+
+### SCR-WALLET-PAYOUT-UNAVAILABLE — Retragere indisponibilă în țară
+
+- Afișează statusul `waitlist` / `restricted` / `blocked` și ce rămâne disponibil (istoric, acumulare dacă e permisă).
+
+### SCR-SANCTIONS-HOLD — Verificare sancțiuni în curs
+
+- Mesaj neutru, fără detalii de listă; payout și uneori portofel înghețate până la review.
 
 ### SCR-GIFT-SENT-DETAIL — Detaliu cadou
 
@@ -557,11 +594,11 @@ Hub-ul și fiecare secțiune sunt ecrane. Inventarul complet al controalelor est
 
 ### SCR-SETTINGS-HOME — Setări
 
-- Listă secțiuni: Cont, Securitate, Confidențialitate, Notificări, Preferințe conținut, Portofel & plăți, LIVE, Chamey Studio, Accesibilitate, Limbă, Stocare & cache, Date personale (GDPR), Suport & legal, Deconectare.
+- Listă secțiuni: Cont, Securitate, Confidențialitate, Notificări, Preferințe conținut, Portofel & plăți, LIVE, Chamey Studio, Accesibilitate, Limbă, Țară și politici, Stocare & cache, Date personale, Suport & legal, Deconectare.
 
 ### SCR-SETTINGS-ACCOUNT — Cont
 
-- Email, telefon (opțional), username, dată naștere (read-only), tip cont, dezactivare, ștergere.
+- Email, telefon (opțional), username, dată naștere (read-only), țară de politică (schimbare cu reevaluare), tip cont, dezactivare, ștergere.
 
 ### SCR-SETTINGS-SECURITY — Securitate
 
@@ -586,7 +623,7 @@ Hub-ul și fiecare secțiune sunt ecrane. Inventarul complet al controalelor est
 
 ### SCR-SETTINGS-WALLET — Portofel & plăți
 
-- Istoric, metode retragere, facturi coins, PIN portofel (**[DESCHIS]** Q-MON-04).
+- Istoric, metode retragere, status KYC/AML/taxe, disponibilitate payout pe țară, chitanțe coins, PIN portofel (**[DESCHIS]** Q-MON-04).
 
 ### SCR-SETTINGS-LIVE — LIVE
 
@@ -602,7 +639,13 @@ Hub-ul și fiecare secțiune sunt ecrane. Inventarul complet al controalelor est
 
 ### SCR-SETTINGS-LANGUAGE — Limbă
 
-- Limba aplicației: Română, English (listă extensibilă). Implicit: limba sistemului dacă e suportată, altfel română.
+- Limba aplicației: English, Română (listă extensibilă fără update de schemă). Implicit: limba sistemului dacă e suportată, altfel English.
+- Schimbarea limbii reîncarcă UI, iar notificările și emailurile ulterioare folosesc noul locale.
+
+### SCR-SETTINGS-COUNTRY — Țară și politici
+
+- Țara de politică, regimul de confidențialitate, vârsta minimă aplicabilă, status portofel/payout.
+- Link către documentele legale ale țării/regimului.
 
 ### SCR-SETTINGS-STORAGE — Stocare & cache
 
@@ -610,11 +653,11 @@ Hub-ul și fiecare secțiune sunt ecrane. Inventarul complet al controalelor est
 
 ### SCR-SETTINGS-DATA — Date personale
 
-- Consimțăminte, export date, ștergere cont, jurnal cereri.
+- Consimțăminte pe regimul țării, export date, ștergere cont, jurnal cereri, Do Not Sell/Share.
 
 ### SCR-SETTINGS-SUPPORT — Suport & legal
 
-- Centru ajutor, contact, raportează problemă, Termeni, Confidențialitate, Ghid comunitate, licențe open source, versiune app.
+- Centru ajutor, contact, raportează problemă, Termeni, Confidențialitate, Ghid comunitate — toate pe locale + țară —, licențe open source, versiune app.
 
 ### SCR-CHANGE-PASSWORD — Schimbă parola
 
@@ -664,9 +707,9 @@ Consola internă de moderare nu face parte din aplicația publică. Utilizatorul
 
 ---
 
-## 16. GDPR (ecrane dedicate)
+## 16. Confidențialitate / GDPR (ecrane dedicate)
 
-Pe lângă setările de date:
+Pe lângă setările de date. Aceleași ecrane servesc GDPR, UK GDPR, LGPD și celelalte regimuri; textele vin din pachetul legal.
 
 ### SCR-GDPR-DOWNLOAD-READY — Export gata
 
@@ -678,7 +721,8 @@ Pe lângă setările de date:
 
 ### SCR-GDPR-MINOR — Cont adolescent
 
-- Ecran informativ cu restricții: DM limitat, LIVE restricționat, personalizare, descărcări.
+- Ecran informativ cu restricții: DM limitat, LIVE host interzis, portofel interzis, personalizare, descărcări.
+- Adolescent = de la `min_app_age` (implicit 16) până la 17 ani.
 
 ---
 
@@ -755,8 +799,9 @@ Pe lângă setările de date:
 flowchart TD
   Splash[SCR-SPLASH] --> Welcome[SCR-WELCOME]
   Splash --> Feed[SCR-FEED-HOME]
-  Welcome --> Consent[SCR-CONSENT]
-  Welcome --> Age[SCR-AGE-GATE]
+  Welcome --> Country[SCR-COUNTRY-GATE]
+  Country --> Consent[SCR-CONSENT]
+  Consent --> Age[SCR-AGE-GATE]
   Age --> Signup[SCR-SIGNUP]
   Age --> Login[SCR-LOGIN]
   Signup --> Verify[SCR-VERIFY-EMAIL]
@@ -794,14 +839,15 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | Conturi | splash, submit | n/a | credențiale, rețea, lock | login/signup blocate |
 | Feed | skeleton player | Following gol, cache gol | retry feed | redare cache |
-| Upload | progress | fără drafturi / galerie goală | upload/procesare | draft local, publicare amânată |
+| Upload | progress multipart + procesare | fără drafturi / galerie goală | upload/procesare/limită 8 GB sau 1 h | draft local, resume părți, publicare amânată |
 | Profil | skeleton | fără clipuri | retry | cache profil |
 | Interacțiuni | sheet comments | fără comentarii | retry / rate limit | like local optimist cu reconciliere |
 | Mesaje | inbox skeleton | inbox/cereri goale | retry | cache thread, send pending |
 | Notificări | listă | fără notificări | retry | cache |
 | LIVE | connecting | fără LIVE-uri | ingest/playback | imposibil de pornit; viewer error |
 | Studio | carduri | creator nou | retry | cache analytics |
-| Portofel | sold | fără tranzacții | IAP/server | sold cache, cumpărare blocată |
+| Portofel | sold | fără tranzacții | IAP/server/KYC/AML | sold cache, cumpărare blocată |
+| Compliance | politici țară | n/a | țară blocked / screening | politici cache; payout blocat |
 | Puncte | sold | fără istoric | retry | cache |
 | Setări | scurt | liste goale (blocări) | save failed | toggle-uri locale amânate sau blocate |
 | Moderare | status | fără sancțiuni | retry | cache notice |
@@ -817,3 +863,7 @@ flowchart TD
 - Acțiunile distructive (ștergere clip, blocare, ștergere cont, anulare transfer, retragere) cer confirmare.
 - Transferul de urmăritori nu are niciun control care să mute follow-ul fără Acceptă explicit.
 - Guest-ul nu poate publica, comenta, trimite DM sau cumpăra coins.
+- Filmarea se oprește la 8 minute; importul peste 1 oră sau 8 GB este respins client și server.
+- Upload-ul lung se poate întrerupe și relua.
+- Portofelul și payout-ul respectă 18+ și matricea de țară.
+- UI-ul nu are string-uri hardcodate; EN și RO sunt complete la lansare.

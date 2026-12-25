@@ -45,9 +45,16 @@ erDiagram
   reports ||--o{ moderation_cases : opens
   users ||--o{ sanctions : receives
   users ||--o{ consent_events : grants
-  users ||--o{ gdpr_requests : submits
+  users ||--o{ privacy_requests : submits
   users ||--o{ follower_transfers : source
   follower_transfers ||--o{ follower_transfer_items : notifies
+  country_policies ||--o{ users : governs
+  users ||--o{ upload_sessions : starts
+  upload_sessions ||--o{ upload_parts : has
+  users ||--o{ kyc_cases : verifies
+  users ||--o{ tax_profiles : files
+  users ||--o{ sanctions_screenings : screened
+  users ||--o{ aml_cases : reviewed
 ```
 
 Diagramele pe domenii urmează în secțiunile respective. Din cauza numărului de tabele, diagrama de mai sus este nucleul; tabelele auxiliare sunt descrise textual.
@@ -69,11 +76,15 @@ Diagramele pe domenii urmează în secțiunile respective. Din cauza numărului 
 | password_changed_at | timestamptz | NULL |
 | status | text | NOT NULL CHECK in (`pending_verification`,`active`,`deactivated`,`pending_deletion`,`deleted`,`banned`) |
 | role | text | NOT NULL DEFAULT `user` CHECK in (`user`,`moderator`,`admin`) |
-| locale | text | NOT NULL DEFAULT `ro` |
-| timezone | text | NOT NULL DEFAULT `Europe/Bucharest` |
+| locale | text | NOT NULL DEFAULT `en` |
+| timezone | text | NOT NULL DEFAULT `UTC` |
 | birth_date | date | NOT NULL |
-| age_band | text | NOT NULL CHECK in (`minor`,`adult`) |
-| country_code | char(2) | NULL |
+| age_band | text | NOT NULL CHECK in (`teen`,`adult`) |
+| declared_country | char(2) | NOT NULL |
+| play_country | char(2) | NULL |
+| last_seen_country | char(2) | NULL |
+| policy_country | char(2) | NOT NULL FK country_policies(country_code) |
+| privacy_regime | text | NOT NULL |
 | last_login_at | timestamptz | NULL |
 | deletion_requested_at | timestamptz | NULL |
 | deletion_scheduled_at | timestamptz | NULL |
@@ -210,7 +221,8 @@ GIN trgm pe `tag`.
 | caption | varchar(2200) | NOT NULL DEFAULT '' |
 | sound_id | uuid | FK sounds NULL |
 | cover_asset_id | uuid | FK media_assets NULL |
-| duration_ms | integer | NULL |
+| duration_ms | integer | NULL CHECK (duration_ms IS NULL OR duration_ms <= 3600000) |
+| source | text | NOT NULL DEFAULT `import` CHECK in (`in_app`,`import`) |
 | width / height | integer | NULL |
 | allow_comments | boolean | NOT NULL DEFAULT true |
 | allow_duet | boolean | NOT NULL DEFAULT true |
@@ -237,7 +249,7 @@ Indexuri:
 
 ### `video_assets`
 
-Renditions: `id`, `video_id FK`, `kind` (`original`,`hls_master`,`hls_360`,`hls_540`,`hls_720`,`hls_1080`,`mp4_download`,`preview_webp`), `s3_key`, `cloudfront_path`, `bitrate_kbps`, `width`, `height`, `ready_at`.
+Renditions: `id`, `video_id FK`, `kind` (`original`,`hls_master`,`hls_360`,`hls_540`,`hls_720`,`hls_1080`,`dash_manifest`,`dash_360`,`dash_540`,`dash_720`,`dash_1080`,`mp4_download`,`preview_webp`), `s3_key`, `cloudfront_path`, `bitrate_kbps`, `width`, `height`, `ready_at`.
 
 ### `video_hashtags`
 
@@ -247,9 +259,40 @@ PK `(video_id, hashtag_id)`.
 
 PK `(video_id, mentioned_user_id)`.
 
+### `upload_sessions`
+
+Sesiuni de upload reluabil.
+
+| Coloană | Tip | Constrângeri |
+| --- | --- | --- |
+| id | uuid | PK |
+| video_id | uuid | FK videos NOT NULL |
+| user_id | uuid | FK users NOT NULL |
+| source | text | CHECK in (`in_app`,`import`) |
+| protocol | text | CHECK in (`single_put`,`multipart`) |
+| s3_bucket | text | NOT NULL |
+| s3_key | text | NOT NULL |
+| s3_upload_id | text | NULL (multipart UploadId) |
+| part_size_bytes | integer | NOT NULL DEFAULT 8388608 |
+| bytes_expected | bigint | NOT NULL CHECK > 0 AND <= 8589934592 |
+| bytes_received | bigint | NOT NULL DEFAULT 0 |
+| duration_ms_claimed | integer | NOT NULL |
+| checksum_sha256 | text | NULL |
+| status | text | CHECK in (`issued`,`uploading`,`paused`,`uploaded`,`processing`,`completed`,`failed`,`aborted`,`expired`) |
+| expires_at | timestamptz | NOT NULL |
+| created_at / updated_at | timestamptz | NOT NULL |
+
+CHECK: `source = in_app` ⇒ `duration_ms_claimed <= 480000`; `source = import` ⇒ `duration_ms_claimed <= 3600000`.  
+Index: `(user_id, status)`, `(expires_at)` WHERE status in uploading/paused.
+
+### `upload_parts`
+
+`upload_session_id FK`, `part_number integer CHECK >= 1`, `etag text`, `byte_size integer`, `status` (`pending`,`uploaded`,`failed`), `updated_at`.  
+PK `(upload_session_id, part_number)`.
+
 ### `upload_jobs`
 
-`id`, `video_id FK`, `user_id FK`, `s3_key_original`, `bytes_expected`, `bytes_received`, `status` (`issued`,`uploaded`,`processing`,`completed`,`failed`,`aborted`), `mediaconvert_job_id`, `error_code`, `created_at`, `updated_at`.
+`id`, `upload_session_id FK`, `video_id FK`, `user_id FK`, `s3_key_original`, `bytes_expected`, `bytes_received`, `status` (`issued`,`uploaded`,`processing`,`completed`,`failed`,`aborted`), `mediaconvert_job_id`, `rekognition_job_id`, `processing_progress_pct`, `error_code`, `created_at`, `updated_at`.
 
 ### `drafts`
 
@@ -454,7 +497,7 @@ Regulă dublă înregistrare pentru cadouri:
 
 ### `iap_purchases`
 
-`id`, `user_id`, `platform` (`google_play`), `product_id`, `purchase_token_hash UNIQUE`, `order_id`, `coins_granted`, `price_micros`, `currency_fiat`, `status` (`pending`,`credited`,`refunded`,`chargeback`), `raw_payload jsonb`, `created_at`, `credited_at`.
+`id`, `user_id`, `platform` (`google_play`), `product_id`, `purchase_token_hash UNIQUE`, `order_id`, `coins_granted`, `price_micros`, `tax_amount_micros`, `tax_country char(2)`, `currency_fiat`, `status` (`pending`,`credited`,`refunded`,`chargeback`), `raw_payload jsonb`, `created_at`, `credited_at`.
 
 ### `coin_packages`
 
@@ -462,8 +505,16 @@ Regulă dublă înregistrare pentru cadouri:
 
 ### `kyc_cases`
 
-`id`, `user_id FK`, `provider`, `provider_case_id`, `status` (`not_started`,`pending`,`approved`,`rejected`,`needs_more_info`), `reviewed_at`, `created_at`.  
+`id`, `user_id FK`, `level` (`basic`,`full`), `provider`, `provider_case_id`, `status` (`not_started`,`pending`,`approved`,`rejected`,`needs_more_info`), `country_code`, `reviewed_at`, `created_at`.  
 Documentele nu stau în acest tabel.
+
+### `tax_profiles`
+
+`user_id PK FK`, `tax_residence char(2)`, `tin_token` (Secrets/KMS pointer, nu TIN în clar), `person_type` (`individual`,`entity`), `form_type`, `status` (`incomplete`,`submitted`,`verified`,`rejected`), `withholding_rate_bps`, `updated_at`.
+
+### `payout_tax_reports`
+
+`id`, `user_id`, `period`, `country_code`, `gross_fiat_micros`, `withheld_fiat_micros`, `net_fiat_micros`, `currency`, `status`, `created_at`.
 
 ### `payout_methods`
 
@@ -471,7 +522,7 @@ Documentele nu stau în acest tabel.
 
 ### `withdrawals`
 
-`id`, `user_id`, `diamonds_amount`, `fiat_amount_micros`, `fiat_currency`, `payout_method_id`, `status` (`submitted`,`in_review`,`approved`,`paid`,`rejected`,`cancelled`), `hold_ledger_id`, `paid_ledger_id`, `created_at`, `updated_at`.
+`id`, `user_id`, `diamonds_amount`, `fiat_amount_micros`, `withheld_fiat_micros`, `net_fiat_micros`, `fiat_currency`, `policy_country`, `payout_method_id`, `status` (`submitted`,`in_review`,`aml_hold`,`sanctions_hold`,`approved`,`paid`,`rejected`,`cancelled`), `hold_ledger_id`, `paid_ledger_id`, `created_at`, `updated_at`.
 
 ### `diamond_rates`
 
@@ -547,8 +598,8 @@ Index `(user_id, status)`.
 
 ### `legal_documents`
 
-`id`, `doc_type` (`terms`,`privacy`,`community`,`cookies`), `version`, `locale`, `published_at`, `url`.  
-UNIQUE `(doc_type, version, locale)`.
+`id`, `doc_type` (`terms`,`privacy`,`community`,`cookies`,`kyc_notice`,`payout_notice`,`tax_notice`), `version`, `locale`, `country_code NULL`, `privacy_regime NULL`, `published_at`, `url`.  
+UNIQUE `(doc_type, version, locale, country_code, privacy_regime)`.
 
 ### `consent_events`
 
@@ -558,9 +609,13 @@ Append-only.
 
 Index `(user_id, created_at DESC)`.
 
-### `gdpr_requests`
+### `privacy_requests`
 
-`id`, `user_id FK`, `type` (`export`,`delete`,`restrict`,`rectify`), `status` (`received`,`in_progress`,`ready`,`completed`,`rejected`,`cancelled`), `due_at`, `completed_at`, `artifact_s3_key NULL`, `artifact_expires_at NULL`, `created_at`.
+Înlocuiește `gdpr_requests` ca nume de domeniu; același rol pentru toate regimurile.
+
+`id`, `user_id FK`, `regime`, `type` (`export`,`delete`,`restrict`,`rectify`,`opt_out_sale`), `status` (`received`,`in_progress`,`ready`,`completed`,`rejected`,`cancelled`), `due_at`, `completed_at`, `artifact_s3_key NULL`, `artifact_expires_at NULL`, `created_at`.
+
+`gdpr_requests` poate rămâne view de compatibilitate peste `privacy_requests` WHERE regime in (`GDPR_EU`,`UK_GDPR`).
 
 ### `retention_holds`
 
@@ -569,7 +624,54 @@ Blochează ștergerea fizică până la expirare, cu anonimizare unde legea perm
 
 ### `minor_flags`
 
-`user_id PK`, `age_band`, `guardian_email NULL`, `restricted_dm boolean`, `restricted_live boolean`, `updated_at`.
+`user_id PK`, `age_band`, `guardian_email NULL`, `restricted_dm boolean`, `restricted_live boolean`, `restricted_wallet boolean` DEFAULT true, `updated_at`.
+
+---
+
+## 12b. Compliance pe țări, i18n, AML, sancțiuni
+
+Detaliile de politică sunt în `09-country-compliance.md`.
+
+### `country_policies`
+
+`country_code char(2) PK`, `app_access`, `min_app_age`, `min_wallet_age`, `min_payout_age`, `min_live_host_age`, `privacy_regime`, `wallet_availability`, `payout_availability`, `kyc_required_for_payout`, `kyc_trigger_fiat_micros`, `payout_min_fiat_micros`, `payout_daily_max_fiat_micros`, `aml_iap_daily_micros`, `tax_vat_mode`, `withholding_required`, `legal_pack_id`, `version`, `effective_from`, `effective_to`.
+
+### `country_policy_audit`
+
+`id`, `country_code`, `actor_id`, `before jsonb`, `after jsonb`, `created_at`.
+
+### `supported_locales`
+
+`locale PK` (`en`,`ro`, …), `ui_enabled`, `legal_enabled`, `fallback_locale`, `updated_at`.
+
+### `i18n_catalog_versions`
+
+`id`, `locale`, `namespace` (`ui`,`notifications`,`emails`,`legal`), `version`, `checksum`, `published_at`.
+
+### `notification_templates`
+
+`id`, `type`, `locale`, `title`, `body`, `version`.  
+UNIQUE `(type, locale, version)`.
+
+### `aml_rules`
+
+`id`, `code UNIQUE`, `country_code NULL`, `threshold jsonb`, `action`, `active`.
+
+### `aml_alerts`
+
+`id`, `user_id FK`, `rule_id FK`, `reference_type`, `reference_id`, `score`, `status` (`open`,`cleared`,`escalated`), `created_at`.
+
+### `aml_cases`
+
+`id`, `user_id FK`, `status` (`open`,`cleared`,`confirmed_risk`), `opened_at`, `closed_at`, `notes`.
+
+### `sanctions_screenings`
+
+`id`, `user_id FK`, `trigger` (`signup`,`kyc`,`payout_method`,`withdrawal`,`periodic`), `lists text[]` (`OFAC`,`EU`,`UN`,`UK`), `result` (`clear`,`possible_match`,`confirmed_match`,`sanctioned_country`,`error`), `vendor_ref`, `created_at`.
+
+### `sanctions_matches`
+
+`id`, `screening_id FK`, `list_name`, `matched_name`, `score`, `review_status`, `reviewed_by`, `reviewed_at`.
 
 ---
 
@@ -753,8 +855,11 @@ Nu se folosește DynamoDB ca sursă de adevăr pentru relații, ledger sau GDPR.
 - `gift_catalog`: 8–12 cadouri
 - `coin_packages`: 4–6 pachete Google Play
 - `points_rules`: check-in, watch, publish
-- `legal_documents`: versiuni placeholder până la textele juridice
+- `legal_documents`: versiuni placeholder până la textele juridice, pe `en`/`ro` și regimuri
 - `text_filter_terms`: listă inițială RO/EN
+- `supported_locales`: `en`, `ro`
+- `country_policies`: seed din `09-country-compliance.md`
+- `aml_rules`: regulile implicite
 - categorii interese și LIVE
 
 Seed-ul se face în Etapa 1+, nu în Etapa 0.

@@ -27,6 +27,8 @@ Valorile implicite sunt propunerea de lansare.
 | `account.username` | Username | text | reguli username | cel ales | server | actualizează handle peste tot | unicitate; cooldown 14 zile; redirect vechi 30 zile |
 | `account.displayName` | Nume afișat | text | 1–50 | prenume + nume | server | profil, comentarii | `profiles.display_name` |
 | `account.language` | vezi secțiunea Limbă | — | — | — | — | — | — |
+| `account.policyCountry` | Țara de politică | single-select ISO | țări din matrice | cea de la signup | server | reîncarcă legal, vârstă, portofel | `users.policy_country`; regula cea mai restrictivă |
+| `account.declaredCountry` | Țara declarată | single-select ISO | listă țări | din onboarding | server | afișare | `users.declared_country` |
 | `account.deactivate` | Dezactivează contul | acțiune + confirmare | — | — | server | logout; profil ascuns | `users.status = deactivated`; conținut ascuns; reversibil la login |
 | `account.delete` | Șterge contul | acțiune + re-auth + tastare | — | — | server | ecran pending | job GDPR ștergere/anonimizare |
 | `account.type` | Tip cont | read-only / acțiune upgrade | personal, creator, business **[DESCHIS]** | personal | server | badge Studio | eligibility flags |
@@ -145,6 +147,9 @@ Agregare: like-urile și follow-urile se grupează („Ana și alți 12 ți-au a
 | `wallet.expensiveGiftThreshold` | Prag confirmare | single-select | 50, 100, 500, 1000 coins | 100 | both | — | validare |
 | `wallet.payoutMethod` | Metodă retragere | navigare | IBAN / provider | gol | server | — | tokenizat, nu stocăm date complete card |
 | `wallet.kyc` | Verificare identitate | navigare | status | not_started | server | badge | `kyc_cases` |
+| `wallet.taxProfile` | Formular fiscal | navigare | status | incomplete | server | badge | `tax_profiles` |
+| `wallet.payoutAvailability` | Disponibilitate retragere | read-only | available, waitlist, restricted, blocked | din matrice | server | CTA Retrage | `country_policies` |
+| `wallet.amlStatus` | Status verificări AML | read-only | clear, review, hold | clear | server | banner dacă hold | `aml_cases` |
 | `wallet.purchaseReceiptsEmail` | Trimite chitanța pe email | toggle | on/off | on | server | — | SES după IAP validat |
 | `wallet.hideBalances` | Ascunde soldurile | toggle | on/off | off | local | mască sume | — |
 
@@ -202,7 +207,8 @@ Notificările de plată eșuată, refund și retragere nu pot fi oprite.
 
 | ID | Setare | Control | Valori | Implicit | Persistenta | Impact client | Impact backend |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `locale.appLanguage` | Limba aplicației | single-select | system, ro, en | system | both | resurse UI | `users.locale` pentru emailuri și notificări |
+| `locale.appLanguage` | Limba aplicației | single-select | system, en, ro (+ locale-uri viitoare din catalog) | system | both | resurse UI | `users.locale` pentru emailuri și notificări |
+| `locale.fallback` | Limbă de rezervă | read-only | en | en | server | dacă lipsește o cheie | catalog i18n |
 | `locale.dateFormat` | Format dată | read-only | din locale | locale | local | UI | — |
 | `locale.timezone` | Fus orar | single-select | IANA | dispozitiv | server | ore notificări, programări | scheduling, quiet hours |
 
@@ -223,7 +229,7 @@ Notificările de plată eșuată, refund și retragere nu pot fi oprite.
 
 ---
 
-## 12. GDPR / date personale
+## 12. Date personale / confidențialitate (GDPR și regimuri locale)
 
 | ID | Setare | Control | Valori | Implicit | Persistenta | Impact client | Impact backend |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -235,7 +241,8 @@ Notificările de plată eșuată, refund și retragere nu pot fi oprite.
 | `gdpr.export` | Exportă datele mele | acțiune | — | — | server | status cerere | job portabilitate |
 | `gdpr.delete` | Șterge contul | acțiune | — | — | server | pending | job ștergere |
 | `gdpr.consentLog` | Jurnal consimțământ | navigare read-only | listă | — | server | listă | `consent_events` |
-| `gdpr.doNotSell` | Nu vinde / nu partaja datele | toggle | on/off | on (nu vindem) | server | — | flag legal; partenerii ads respectă |
+| `gdpr.doNotSell` | Nu vinde / nu partaja datele | toggle | on/off | on (nu vindem) | server | obligatoriu vizibil în US | flag legal; partenerii ads respectă |
+| `privacy.regime` | Regim de confidențialitate | read-only | GDPR_EU, UK_GDPR, CCPA_CPRA, LGPD, … | din țară | server | texte consimțământ | `country_policies.privacy_regime` |
 | `gdpr.adPersonalization` | Personalizare reclame | toggle | on/off | off | server | — | legat de marketing consent |
 
 Fiecare schimbare de consimțământ scrie un rând în `consent_events` cu versiunea politicii, timestamp, sursă (onboarding, settings, banner) și user agent.
@@ -249,9 +256,9 @@ Fiecare schimbare de consimțământ scrie un rând în `consent_events` cu vers
 | `support.helpCenter` | Centru de ajutor | navigare | URL | — | local | Custom Tab | — |
 | `support.contact` | Contactează suportul | formular | categorie + mesaj | — | server | ticket | `support_tickets` |
 | `support.reportProblem` | Raportează o problemă | formular | — | — | server | — | ticket + request id |
-| `legal.terms` | Termeni și condiții | navigare | versiune | — | server | WebView | `legal_documents` |
-| `legal.privacy` | Politica de confidențialitate | navigare | versiune | — | server | WebView | idem |
-| `legal.community` | Ghidul comunității | navigare | versiune | — | server | WebView | idem |
+| `legal.terms` | Termeni și condiții | navigare | versiune + țară + locale | — | server | WebView | `legal_documents` |
+| `legal.privacy` | Politica de confidențialitate | navigare | versiune + regim + locale | — | server | WebView | idem |
+| `legal.community` | Ghidul comunității | navigare | versiune + locale | — | server | WebView | idem |
 | `legal.licenses` | Licențe open source | navigare | — | — | local | listă | — |
 | `legal.appVersion` | Versiune aplicație | read-only | semver + build | — | local | afișare | remote config min version |
 | `support.logout` | Deconectare | acțiune + confirmare | — | — | both | șterge tokeni locali | revoke sesiunea curentă |
@@ -265,8 +272,10 @@ Fiecare schimbare de consimțământ scrie un rând în `consent_events` cu vers
 | `internal.feedSessionId` | sesiune ranking |
 | `internal.lastFeedTab` | For You / Following |
 | `internal.lastKnownConsentVersion` | re-prompt dacă politica s-a schimbat material |
-| `internal.minorMode` | derivat din vârstă, nu e toggle liber |
+| `internal.minorMode` | derivat din vârstă și `min_app_age` pe țară, nu e toggle liber |
 | `internal.sanctionFlags` | restricții impuse de moderare; UI le arată ca stare, nu ca preferință |
+| `internal.intlSanctionHold` | hold sancțiuni internaționale; nu e preferință |
+| `internal.walletAgeGate` | 18+ derivat; portofelul nu se deblochează din setări |
 
 ---
 
@@ -284,5 +293,6 @@ Fiecare schimbare de consimțământ scrie un rând în `consent_events` cu vers
 
 - Fiecare ID din acest inventar există în API sau este marcat `local`.
 - Valorile implicite coincid cu seed-ul de backend.
-- Setările de minori și sancțiuni nu pot fi ocolite din client.
+- Setările de minori, vârstă portofel, sancțiuni comunitate și hold sancțiuni internaționale nu pot fi ocolite din client.
+- Schimbarea țării reevaluează politicile înainte de a permite payout.
 - Schimbarea unui consimțământ produce un eveniment de jurnal, nu doar un update in-place.
