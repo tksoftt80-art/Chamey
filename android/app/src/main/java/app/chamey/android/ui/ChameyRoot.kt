@@ -39,8 +39,10 @@ import app.chamey.android.ui.screens.ForgotPasswordScreen
 import app.chamey.android.ui.screens.GateScreen
 import app.chamey.android.ui.screens.LegalScreen
 import app.chamey.android.ui.screens.LoginScreen
+import app.chamey.android.ui.screens.MainShell
 import app.chamey.android.ui.screens.PlayerScreen
-import app.chamey.android.ui.screens.ProfileHomeScreen
+import app.chamey.android.ui.screens.SettingsScreen
+import app.chamey.android.ThemeMode
 import app.chamey.android.ui.screens.ResetPasswordScreen
 import app.chamey.android.ui.screens.SignupScreen
 import app.chamey.android.ui.screens.SoundScreen
@@ -79,12 +81,15 @@ private sealed class Destination {
     data class Player(val config: RemoteConfig, val user: SessionUser, val video: VideoItem) : Destination()
     data class Sound(val config: RemoteConfig, val user: SessionUser, val soundId: String) : Destination()
     data class Favorites(val config: RemoteConfig, val user: SessionUser) : Destination()
+    data class Settings(val config: RemoteConfig, val user: SessionUser) : Destination()
 }
 
 @Composable
 fun ChameyRoot(
     localeTag: String,
+    themeMode: ThemeMode,
     onLocaleChange: (String) -> Unit,
+    onThemeChange: (ThemeMode) -> Unit,
 ) {
     val colors = ChameyThemeTokens.colors
     var destination by remember { mutableStateOf<Destination>(Destination.Splash) }
@@ -208,7 +213,7 @@ fun ChameyRoot(
                 onBack = { destination = Destination.Forgot(current.config) },
                 onReset = { destination = Destination.Login(current.config, context.getString(R.string.reset_success)) },
             )
-            is Destination.Home -> ProfileHomeScreen(
+            is Destination.Home -> MainShell(
                 user = current.user,
                 token = sessionStore.tokens()?.idToken.orEmpty(),
                 localeTag = localeTag,
@@ -218,6 +223,7 @@ fun ChameyRoot(
                 onDrafts = { destination = Destination.Drafts(current.config, current.user) },
                 onFavorites = { destination = Destination.Favorites(current.config, current.user) },
                 onOpenVideo = { video -> destination = Destination.Player(current.config, current.user, video) },
+                onSettings = { destination = Destination.Settings(current.config, current.user) },
                 onLogout = {
                     loggingOut = true
                     scope.launch {
@@ -306,6 +312,30 @@ fun ChameyRoot(
                 token = sessionStore.tokens()?.idToken.orEmpty(),
                 localeTag = localeTag,
                 onOpen = { sound -> destination = Destination.Sound(current.config, current.user, sound.id) },
+                onBack = { destination = Destination.Home(current.config, current.user) },
+            )
+            is Destination.Settings -> SettingsScreen(
+                user = current.user,
+                localeTag = localeTag,
+                themeMode = themeMode,
+                loggingOut = loggingOut,
+                onThemeChange = onThemeChange,
+                onLocaleChange = onLocaleChange,
+                onLegal = { kind -> destination = Destination.Legal(current.config, kind, current) },
+                onLogout = {
+                    loggingOut = true
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            val tokens = sessionStore.tokens()
+                            if (tokens != null) {
+                                runCatching { ChameyApi(localeTag = localeTag).logout(tokens.accessToken) }
+                            }
+                            sessionStore.clear()
+                        }
+                        loggingOut = false
+                        destination = Destination.Welcome(current.config)
+                    }
+                },
                 onBack = { destination = Destination.Home(current.config, current.user) },
             )
         }

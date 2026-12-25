@@ -41,6 +41,7 @@ fun ResetPasswordScreen(
     var submitting by remember { mutableStateOf(false) }
     var fieldErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var banner by remember { mutableStateOf<String?>(null) }
+    var showPassword by remember { mutableStateOf(false) }
 
     AuthScaffold(title = stringResource(R.string.reset_title), onBack = onBack) {
         Text(stringResource(R.string.reset_body, email), style = ChameyTypography.body, color = colors.textSecondary)
@@ -64,6 +65,8 @@ fun ResetPasswordScreen(
             },
             stringResource(R.string.reset_password),
             password = true,
+            passwordVisible = showPassword,
+            onTogglePassword = { showPassword = !showPassword },
             error = fieldErrors["password"]?.let { AuthFieldErrors.message(context, "password", it) },
         )
         ChameyTextField(
@@ -75,6 +78,8 @@ fun ResetPasswordScreen(
             },
             stringResource(R.string.signup_password_confirm),
             password = true,
+            passwordVisible = showPassword,
+            onTogglePassword = { showPassword = !showPassword },
             error = fieldErrors["confirm"]?.let { AuthFieldErrors.message(context, "confirm", it) },
         )
         Text(stringResource(R.string.signup_password_rules), style = ChameyTypography.caption, color = colors.textMuted)

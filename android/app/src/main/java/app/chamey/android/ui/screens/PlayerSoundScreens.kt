@@ -44,6 +44,7 @@ import app.chamey.android.data.VideoItem
 import app.chamey.android.ui.components.ChameyButton
 import app.chamey.android.ui.components.ChameyButtonVariant
 import app.chamey.android.ui.components.ChameyTextField
+import app.chamey.android.ui.components.ChameyVideoOverlayLayout
 import app.chamey.android.ui.theme.ChameyThemeTokens
 import app.chamey.android.ui.theme.ChameyTypography
 import kotlinx.coroutines.Dispatchers
@@ -108,9 +109,25 @@ fun PlayerScreen(
             error != null -> Text(stringResource(R.string.error_generic), color = colors.textPrimary, modifier = Modifier.align(Alignment.Center))
             video == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = colors.actionPrimary)
             video?.status != "ready" -> Text(statusText(video!!.status), color = colors.textPrimary, modifier = Modifier.align(Alignment.Center))
-            else -> AndroidView(
-                factory = { PlayerView(it).apply { this.player = player; useController = false } },
-                modifier = Modifier.fillMaxSize(),
+            else -> ChameyVideoOverlayLayout(
+                video = {
+                    AndroidView(
+                        factory = { PlayerView(it).apply { this.player = player; useController = false } },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                },
+                rail = {
+                    listOf(0.5f, 1f, 1.5f, 2f).forEach { value ->
+                        Text(
+                            "${value}x",
+                            color = if (speed == value) colors.actionPrimary else colors.textPrimary,
+                            modifier = Modifier.clickable { speed = value }.padding(ChameyThemeTokens.spacing.s1),
+                        )
+                    }
+                },
+                footer = {
+                    Text(video!!.caption, color = colors.textPrimary, style = ChameyTypography.body)
+                },
             )
         }
         if (!clean && video != null) {

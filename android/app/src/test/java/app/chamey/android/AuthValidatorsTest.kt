@@ -93,4 +93,15 @@ class AuthValidatorsTest {
         assertEquals("invalid", reset["code"])
         assertEquals("whitespace", reset["password"])
     }
+
+    @Test
+    fun mapsSignupFieldsToSteps() {
+        assertEquals(1, app.chamey.android.auth.SignupSteps.stepForField("email"))
+        assertEquals(2, app.chamey.android.auth.SignupSteps.stepForField("password"))
+        assertEquals(3, app.chamey.android.auth.SignupSteps.stepForField("declaredCountry"))
+        val step1 = app.chamey.android.auth.SignupSteps.validateStep(
+            1, "Tudor1", "Soft", "tksoft80", "tksoft80@gmail.com", "ParolaLunga1", "ParolaLunga1", "RO", "2002-12-25", true, true, 16,
+        )
+        assertEquals("invalid", step1["firstName"])
+    }
 }

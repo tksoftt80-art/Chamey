@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("app.cash.paparazzi")
 }
 
 val chameyApiBaseUrl: String =
@@ -18,8 +19,8 @@ android {
         applicationId = "app.chamey.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.3.1"
+        versionCode = 6
+        versionName = "0.3.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "CHAMEY_API_BASE_URL", "\"${chameyApiBaseUrl.replace("\"", "")}\"")
         buildConfigField("String", "CHAMEY_APPLICATION_ID", "\"app.chamey.android\"")

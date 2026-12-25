@@ -13,6 +13,7 @@ import app.chamey.android.ui.theme.ChameyTheme
 
 class MainActivity : ComponentActivity() {
     private var localeTag by mutableStateOf("en")
+    private var themeMode by mutableStateOf(ThemeMode.Dark)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleStore.wrap(newBase))
@@ -21,14 +22,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         localeTag = LocaleStore.read(this)
+        themeMode = ThemeStore.read(this)
         enableEdgeToEdge()
         setContent {
-            ChameyTheme {
+            ChameyTheme(themeMode = themeMode) {
                 ChameyRoot(
                     localeTag = localeTag,
+                    themeMode = themeMode,
                     onLocaleChange = { next ->
                         LocaleStore.write(this, next)
                         recreate()
+                    },
+                    onThemeChange = { next ->
+                        ThemeStore.write(this, next)
+                        themeMode = next
                     },
                 )
             }

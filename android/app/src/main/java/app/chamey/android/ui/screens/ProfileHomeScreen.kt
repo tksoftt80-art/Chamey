@@ -52,6 +52,7 @@ fun ProfileHomeScreen(
     onDrafts: () -> Unit,
     onFavorites: () -> Unit,
     onOpenVideo: (VideoItem) -> Unit,
+    onSettings: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val colors = ChameyThemeTokens.colors
@@ -85,8 +86,14 @@ fun ProfileHomeScreen(
             .background(colors.canvas)
             .padding(spacing.s4),
     ) {
-        Text(stringResource(R.string.home_title), style = ChameyTypography.h1, color = colors.textPrimary)
+        Text(stringResource(R.string.home_title), style = ChameyTypography.title, color = colors.textPrimary)
         Text("@${user.username}", style = ChameyTypography.body, color = colors.textSecondary)
+        Text(
+            stringResource(R.string.profile_stats, videos.size),
+            style = ChameyTypography.small,
+            color = colors.textSecondary,
+        )
+        ChameyButton(stringResource(R.string.settings_title), onSettings, Modifier.fillMaxWidth(), ChameyButtonVariant.Secondary)
         Spacer(Modifier.height(spacing.s3))
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.s2), modifier = Modifier.fillMaxWidth()) {
             ChameyButton(

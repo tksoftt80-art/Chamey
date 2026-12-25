@@ -69,6 +69,7 @@ fun LoginScreen(
             stringResource(R.string.login_password),
             password = true,
             passwordVisible = showPassword,
+            onTogglePassword = { showPassword = !showPassword },
             error = fieldErrors["password"]?.let { AuthFieldErrors.message(context, "password", it) },
         )
         TextButton(onClick = { showPassword = !showPassword }) {
