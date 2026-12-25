@@ -73,6 +73,12 @@ Diagramele pe domenii urmează în secțiunile respective. Din cauza numărului 
 | email_verified_at | timestamptz | NULL |
 | phone_e164 | text | UNIQUE NULL |
 | phone_verified_at | timestamptz | NULL |
+| mfa_enabled | boolean | NOT NULL DEFAULT false |
+| allow_sound_reuse | boolean | NOT NULL DEFAULT true |
+| withdraw_pin_hash | text | NULL |
+| withdraw_pin_failed_count | integer | NOT NULL DEFAULT 0 |
+| withdraw_pin_locked_until | timestamptz | NULL |
+| follower_transfer_last_started_at | timestamptz | NULL |
 | password_changed_at | timestamptz | NULL |
 | status | text | NOT NULL CHECK in (`pending_verification`,`active`,`deactivated`,`pending_deletion`,`deleted`,`banned`) |
 | role | text | NOT NULL DEFAULT `user` CHECK in (`user`,`moderator`,`admin`) |
@@ -203,7 +209,51 @@ Fișiere generice (avatar, copertă, imagine DM, document KYC pointer).
 
 ### `sounds`
 
-`id`, `title`, `artist_user_id NULL FK`, `duration_ms`, `s3_key`, `usage_count`, `status`, `created_at`.
+| Coloană | Tip | Constrângeri |
+| --- | --- | --- |
+| id | uuid | PK |
+| origin_video_id | uuid | FK videos NULL |
+| artist_user_id | uuid | FK users NULL |
+| title | text | NOT NULL |
+| duration_ms | integer | NOT NULL CHECK > 0 |
+| audio_s3_key | text | NOT NULL |
+| preview_s3_key | text | NULL |
+| waveform_s3_key | text | NULL |
+| usage_count | integer | NOT NULL DEFAULT 0 |
+| reuse_allowed | boolean | NOT NULL DEFAULT true |
+| status | text | CHECK in (`processing`,`active`,`reuse_disabled`,`blocked`,`copyright_blocked`,`deleted`) |
+| copyright_state | text | CHECK in (`pending`,`clear`,`match`,`licensed`,`blocked`) |
+| created_at / updated_at | timestamptz | NOT NULL |
+
+Index: `(artist_user_id, created_at DESC)`, `(status, usage_count DESC)`.
+
+### `sound_assets`
+
+`id`, `sound_id FK`, `kind` (`full_aac`,`preview_aac`,`waveform_json`), `s3_key`, `cloudfront_path`, `ready_at`.
+
+### `video_sounds`
+
+Legătura clip ↔ sunet, inclusiv fragment și volume.
+
+`video_id PK FK`, `sound_id FK`, `start_ms`, `end_ms`, `original_volume smallint CHECK 0–100`, `sound_volume smallint CHECK 0–100`, `created_at`.  
+CHECK `start_ms < end_ms`.
+
+### `sound_favorites`
+
+PK `(user_id, sound_id)`, `created_at`. Index `(user_id, created_at DESC)`.
+
+### `sound_reports`
+
+`id`, `reporter_id FK`, `sound_id FK`, `reason_code` (`copyright`,`abuse`,`other`), `details`, `status`, `created_at`.
+
+### `sound_copyright_checks`
+
+`id`, `sound_id NULL`, `video_id FK`, `engine` (`fingerprint`), `vendor`, `vendor_job_id`, `result` (`pending`,`clear`,`match`,`error`), `matched_title`, `matched_artist`, `confidence`, `created_at`, `finished_at`.
+
+### `sound_moderation_actions`
+
+`id`, `sound_id FK`, `actor_id FK`, `action` (`allow`,`disable_reuse`,`block_global`,`mute_existing`,`restrict_existing`,`restore`), `reason`, `created_at`.  
+Append-only audit.
 
 ### `hashtags`
 
@@ -220,6 +270,8 @@ GIN trgm pe `tag`.
 | visibility | text | CHECK in (`public`,`followers`,`private`) |
 | caption | varchar(2200) | NOT NULL DEFAULT '' |
 | sound_id | uuid | FK sounds NULL |
+| allow_sound_reuse | boolean | NOT NULL DEFAULT true |
+| original_audio_volume | smallint | NOT NULL DEFAULT 100 |
 | cover_asset_id | uuid | FK media_assets NULL |
 | duration_ms | integer | NULL CHECK (duration_ms IS NULL OR duration_ms <= 3600000) |
 | source | text | NOT NULL DEFAULT `import` CHECK in (`in_app`,`import`) |
@@ -501,11 +553,13 @@ Regulă dublă înregistrare pentru cadouri:
 
 ### `coin_packages`
 
-`id`, `product_id UNIQUE`, `coins`, `bonus_coins`, `active`, `sort_order`.
+`id`, `product_id UNIQUE`, `coins`, `bonus_coins`, `reference_price_eur_micros`, `active`, `sort_order`.  
+Seed: `coins_70` 70+0 / 0.99; `coins_350` 350+15 / 4.99; `coins_700` 700+50 / 9.99; `coins_1400` 1400+150 / 19.99; `coins_3500` 3500+500 / 49.99; `coins_7000` 7000+1200 / 99.99.  
+Coins cumpărați: fără `expires_at`.
 
 ### `kyc_cases`
 
-`id`, `user_id FK`, `level` (`basic`,`full`), `provider`, `provider_case_id`, `status` (`not_started`,`pending`,`approved`,`rejected`,`needs_more_info`), `country_code`, `reviewed_at`, `created_at`.  
+`id`, `user_id FK`, `level` (`basic`,`full`), `provider` DEFAULT `sumsub`, `provider_case_id`, `status` (`not_started`,`pending`,`approved`,`rejected`,`needs_more_info`), `country_code`, `reviewed_at`, `created_at`.  
 Documentele nu stau în acest tabel.
 
 ### `tax_profiles`
@@ -518,7 +572,7 @@ Documentele nu stau în acest tabel.
 
 ### `payout_methods`
 
-`id`, `user_id`, `type`, `provider_token`, `last4_or_mask`, `status`, `created_at`, `deleted_at`.
+`id`, `user_id`, `type`, `provider` DEFAULT `stripe_connect`, `provider_account_id`, `provider_token`, `last4_or_mask`, `status`, `created_at`, `deleted_at`.
 
 ### `withdrawals`
 
@@ -526,7 +580,9 @@ Documentele nu stau în acest tabel.
 
 ### `diamond_rates`
 
-`id`, `diamonds_per_unit`, `fiat_currency`, `fiat_micros_per_unit`, `effective_from`, `effective_to`.
+`id`, `diamonds_per_unit`, `fiat_currency`, `fiat_micros_per_unit`, `effective_from`, `effective_to`.  
+Seed lansare: **100 diamonds = 1,00 EUR** (`fiat_micros_per_unit = 10000` pentru 1 diamond).  
+Gift split: **50% creator / 50% platformă**. 100 coins cheltuiți → 50 diamonds creator.
 
 ---
 
@@ -694,13 +750,14 @@ UNIQUE `(type, locale, version)`.
 | accepted_count | integer | NOT NULL DEFAULT 0 |
 | declined_count | integer | NOT NULL DEFAULT 0 |
 | expired_count | integer | NOT NULL DEFAULT 0 |
-| expires_at | timestamptz | NULL |
-| cancelled_at | timestamptz | NULL |
+| expires_at | timestamptz | NULL |  -- start + 14 zile
+| cancelled_at | timestamptz | NULL |  -- permis cât status in verifying/verified/notifying/active și item pending |
 | created_by_session_id | uuid | FK user_sessions |
 | created_at / updated_at | timestamptz | |
 
 CHECK `source_user_id <> target_user_id`.  
 UNIQUE parțial: un singur transfer `active`/`notifying`/`verifying` per `source_user_id`.  
+CHECK aplicație: `users.follower_transfer_last_started_at` nu mai vechi de 6 luni blochează un transfer nou.
 Index: `(target_user_id, created_at DESC)`.
 
 ### `follower_transfer_verifications`
@@ -859,6 +916,8 @@ Nu se folosește DynamoDB ca sursă de adevăr pentru relații, ledger sau GDPR.
 - `text_filter_terms`: listă inițială RO/EN
 - `supported_locales`: `en`, `ro`
 - `country_policies`: seed din `09-country-compliance.md`
+- `coin_packages` și `diamond_rates`: valorile de lansare de mai sus
+- `sounds`: niciun catalog muzical licențiat în v1
 - `aml_rules`: regulile implicite
 - categorii interese și LIVE
 

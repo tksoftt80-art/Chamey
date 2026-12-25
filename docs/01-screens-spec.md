@@ -173,7 +173,8 @@ Deep link-uri:
 
 - **Tab-uri sus:** For You, Following. Ultimul tab folosit se reține local.
 - **Player:** un clip pe ecran, swipe vertical, autoplay, loop pe clipurile scurte, tap = pauză/play, dublu-tap = like, long-press = meniu (Nu mă interesează, Raportează, Salvează, Copiază link). Streaming adaptiv HLS (DASH ca alternativă) din CloudFront. Clipurile lungi (până la 1 oră) au scrubber și nu fac loop automat.
-- **Overlay:** avatar creator, username, follow, descriere expandabilă, hashtag-uri, sunet, like, comentarii, bookmark, share, cadou (dacă e activ).
+- **Overlay:** avatar creator, username, follow, descriere expandabilă, hashtag-uri, badge sunet (titlu + autor original, tap → `SCR-SOUND` sau cameră cu sunet preselectat), like, comentarii, bookmark, share, cadou (dacă e activ).
+- Dacă sunetul e blocat global sau autorul a interzis refolosirea: badge-ul rămâne vizibil pe clipurile deja publicate, dar „Folosește sunetul” e dezactivat. Dacă moderarea a cerut mute, clipul se redă fără pista acelui sunet.
 - **Gesturi:** swipe stânga pe clip → profil creator; swipe dreapta → înapoi dacă s-a venit din alt ecran.
 - **Prefetch:** următoarele 2–3 clipuri pe Wi-Fi; 1 pe date mobile (configurabil în Setări → Stocare).
 - **Semnale trimise (batch):** impression, watch_time, completion, rewatch, skip < 2s, like, comment, share, follow, not_interested, profile_open.
@@ -205,8 +206,43 @@ Deep link-uri:
 
 ### SCR-SOUND — Pagină sunet
 
-- **Conținut:** copertă, titlu, autor, număr de clipuri, buton „Folosește sunetul”, grid clipuri.
-- **Empty/error/offline:** standard.
+- **Conținut:** copertă/waveform, titlu, autor original (avatar + username, link spre profil), contor clipuri care folosesc sunetul, player preview, „Adaugă la favorite”, buton principal **„Folosește sunetul”**, grid de clipuri.
+- **Sortare/filtrare grid:** Populare / Noi; filtru după creator opțional.
+- **Folosește sunetul:** deschide `SCR-CAMERA` cu sunetul preîncărcat. Dacă sunetul e `reuse_disabled`, `blocked` sau copyright `blocked`, butonul e dezactivat cu motiv.
+- **Favorite:** toggle; starea se vede și în selectorul din cameră.
+- **Raportare:** copyright, conținut abuziv, altul.
+- **Sunet indisponibil:** pagină cu mesaj, fără preview, fără CTA de folosire.
+- **Empty grid:** „Niciun clip cu acest sunet”.
+- **Loading/error/offline:** preview din cache dacă există; folosirea cere rețea.
+
+### SCR-SOUND-FAVORITES — Sunete favorite
+
+- **Locație:** Profil → Favorite → Sunete, și acces rapid din selectorul camerei.
+- **Acțiuni:** play preview, Folosește sunetul, elimină din favorite.
+- **Empty:** „Nu ai sunete favorite”.
+
+### SCR-SOUND-PICKER — Selector sunete
+
+- **Intrare:** cameră sau editor.
+- **Tab-uri:** Pentru tine, Favorite, Recente, Căutare.
+- **Rând:** titlu, autor, durată, preview, favorite.
+- Sunetele blocate sau cu refolosire interzisă nu apar, exceptând sunetul deja atașat unui draft existent.
+
+### SCR-SOUND-TRIM — Tăiere fragment
+
+- Waveform, handle start/end, durată selectată, preview loop pe fragment.
+- Fragmentul nu poate depăși durata clipului; minim 1 s.
+- **Validări:** start < end; în limitele sunetului.
+
+### SCR-SOUND-MIXER — Mixer volum
+
+- Două slidere: volum sunet clip (original) și volum sunet ales, 0–100.
+- Preview live. Implicit: original 100 dacă nu e sunet ales; dacă e sunet ales, original 0 și sunet ales 100, ambele editabile.
+
+### SCR-SOUND-REUSE-OFF — Refolosire dezactivată
+
+- Mesaj când utilizatorul încearcă „Folosește sunetul” după opt-out sau block.
+- Clipurile deja publicate rămân vizibile; utilizările noi sunt blocate.
 
 ### SCR-HASHTAG — Pagină hashtag
 
@@ -244,9 +280,10 @@ Deep link-uri:
 
 ### SCR-CAMERA — Cameră
 
-- **Controale:** flip cameră, flash, timer 3/10 s, viteză 0.5x–3x, durată max **8 minute** [CONFIRMAT], selector 15 s / 60 s / 3 min / 8 min, filtre de culoare de bază, grilă, beauty ușor (off implicit).
-- **Acțiuni:** înregistrează, oprește, șterge ultimul segment, continuă, închide (confirmare dacă există material).
-- **Stări:** permission_denied (CTA către setările Android), recording, paused, error cameră.
+- **Controale:** flip cameră, flash, timer 3/10 s, viteză 0.5x–3x, durată max **8 minute** [CONFIRMAT], selector 15 s / 60 s / 3 min / 8 min, filtre de culoare de bază, grilă, beauty ușor (off implicit), selector sunet.
+- **Sunet preselectat:** dacă s-a venit din `SCR-SOUND` sau din player, sunetul e deja încărcat; la Record pornește sincronizat de la fragmentul ales (implicit începutul). Căștile sunt recomandate ca să nu intre playback-ul în microfon; utilizatorul poate păstra și sunetul original al camerei din mixer.
+- **Acțiuni:** înregistrează, oprește, șterge ultimul segment, continuă, schimbă/taie sunetul, închide (confirmare dacă există material).
+- **Stări:** permission_denied (CTA către setările Android), recording, paused, sound_loading, sound_unavailable, error cameră.
 
 ### SCR-IMPORT — Import galerie
 
@@ -257,7 +294,7 @@ Deep link-uri:
 
 ### SCR-EDITOR — Editor de bază
 
-- **Funcții:** trim, split, șterge segment, volum original, adaugă sunet din bibliotecă, text overlay, stickere simple, filtre, viteză pe segment, crop/rotate.
+- **Funcții:** trim, split, șterge segment, selector sunet + favorite, trim fragment sunet, mixer volum original vs sunet ales, text overlay, stickere simple, filtre, viteză pe segment, crop/rotate.
 - **Acțiuni:** Înapoi (salvează draft automat), Continuă.
 - **Draft:** salvare locală automată la fiecare modificare majoră.
 
@@ -268,7 +305,8 @@ Deep link-uri:
 
 ### SCR-PUBLISH — Publicare
 
-- **Câmpuri:** descriere, hashtag-uri (autocomplete), mențiuni, copertă, vizibilitate (Public, Doar urmăritori, Privat), permite comentarii, permite duet/remix (**[DESCHIS]** Q-PROD-05), permite descărcare, programare (Studio / creator), locație opțională (off implicit).
+- **Câmpuri:** descriere, hashtag-uri (autocomplete), mențiuni, copertă, vizibilitate (Public, Doar urmăritori, Privat), permite comentarii, permite duet/remix (**[DESCHIS]** Q-PROD-05), permite descărcare, **permite altora să folosească sunetul original al acestui clip** (implicit din setarea de cont), programare (Studio / creator), locație opțională (off implicit).
+- Dacă fingerprint-ul găsește muzică protejată fără licență, publicarea e blocată sau clipul e mutat până la decizie; vezi `SCR-SOUND-COPYRIGHT`.
 - **Acțiuni:** Publică, Salvează draft, Programează.
 - **Validări:** video prezent; descriere ≤ 2.200; max 30 hashtag-uri; programare în viitor, max 30 zile.
 - **Flux upload:**
@@ -299,7 +337,7 @@ Deep link-uri:
 ### SCR-PROFILE-SELF — Profil propriu
 
 - **Header:** avatar, username, nume, bio, link, contoare (urmăritori, urmăriri, aprecieri), Editează profil, Setări, Portofel, Studio.
-- **Tab-uri:** Clipuri, Drafturi, Favorite, Aprecieri (Aprecierile pot fi private — vezi setări).
+- **Tab-uri:** Clipuri, Drafturi, Favorite (clipuri + sunete), Aprecieri (Aprecierile pot fi private — vezi setări).
 - **Grid:** thumbnail, views, badge procesare/respins/programat.
 - **Empty clipuri:** „Postează primul tău clip” + CTA.
 - **Loading/error/offline:** skeleton header + grid; cache profil.
@@ -342,7 +380,7 @@ Interacțiunile apar pe feed, profil, comentarii și notificări. Ecrane dedicat
 
 ### SCR-REPORT — Raportare (sheet comun)
 
-- **Ținte:** clip, comentariu, utilizator, mesaj, LIVE, sunet.
+- **Ținte:** clip, comentariu, utilizator, mesaj, LIVE, sunet (copyright sau conținut abuziv).
 - **Motive:** spam, nuditate, violență, ură, hărțuire, dezinformare, proprietate intelectuală, pericol minori, automutilare, fraudă, altul + detalii.
 - **Validări:** motiv obligatoriu; detalii max 500.
 - **Success:** „Am primit raportarea” + opțiune de blocare.
@@ -417,7 +455,7 @@ Interacțiunile apar pe feed, profil, comentarii și notificări. Ecrane dedicat
 
 ### SCR-LIVE-ELIGIBILITY — Eligibilitate
 
-- Afișează condițiile: **18+**, vechime cont, follow-eri minimi, fără sancțiuni active, țară cu app allowed, telefon verificat dacă e cerut (**[DESCHIS]** Q-LIVE-01).
+- Afișează condițiile **[CONFIRMAT]:** **18+**, **telefon verificat**, **cont de minimum 30 de zile**, **minimum 1.000 urmăritori**, fără sancțiuni active, țară cu app allowed.
 - Dacă e neeligibil: listă condiții bifate/nebifate.
 
 ### SCR-LIVE-SETUP — Pregătire LIVE
@@ -517,7 +555,8 @@ Interacțiunile apar pe feed, profil, comentarii și notificări. Ecrane dedicat
 
 ### SCR-WALLET-BUY — Cumpără coins
 
-- Pachete IAP Google Play, preț localizat cu taxe afișate de Play, bonus eventual.
+- Pachete IAP Google Play [CONFIRMAT ca model de lansare]: 70 / 350+15 / 700+50 / 1.400+150 / 3.500+500 / 7.000+1.200 coins, preț de referință 0,99 / 4,99 / 9,99 / 19,99 / 49,99 / 99,99 EUR, localizat de Play.
+- Monedele cumpărate **nu expiră**.
 - Doar 18+ și țară cu portofel disponibil.
 - **Flux:** selectează pachet → Google Play Billing → confirmare server → credit ledger.
 - **Stări:** pending_store, pending_server, success, cancelled, error, already_processed (idempotent).
@@ -530,14 +569,25 @@ Interacțiunile apar pe feed, profil, comentarii și notificări. Ecrane dedicat
 
 ### SCR-WALLET-WITHDRAW — Retragere diamonds
 
-- Condiții: 18+, KYC aprobat, formular fiscal complet, screening sancțiuni `clear`, fără caz AML deschis, țară `payout_availability = available`, prag minim, hold, metodă de plată.
-- Câmpuri: sumă, metodă, confirmare; afișează brut, reținere, net.
+- Condiții: 18+, KYC Sumsub aprobat, formular fiscal complet, screening sancțiuni `clear`, fără caz AML deschis, țară `payout_availability = available`, prag minim, hold, metodă Stripe Connect, **PIN de retragere**, **MFA**.
+- Dacă PIN-ul nu există: `SCR-WALLET-PIN-SETUP` înainte de sumă.
+- Câmpuri: sumă, metodă, PIN, challenge MFA, confirmare; afișează brut, reținere, net.
 - Dacă payout e `waitlist`/`restricted`: `SCR-WALLET-PAYOUT-UNAVAILABLE`.
-- **Stări:** submitted, in_review, aml_hold, sanctions_hold, paid, rejected.
+- **Stări:** submitted, in_review, aml_hold, sanctions_hold, paid, rejected, pin_locked.
+
+### SCR-WALLET-PIN-SETUP — Creare PIN retragere
+
+- PIN 6 cifre + confirmare. Nu se acceptă secvențe triviale (000000, 123456).
+- După creare, retragerea cere PIN + MFA.
+
+### SCR-WALLET-PIN-RESET — Resetare PIN
+
+- Re-auth parolă + MFA + cod email. Sesiunile de retragere în curs se invalidează.
+- Brute-force: 5 eșecuri → lock 15 min; 10 eșecuri → lock 24 h + alertă email/push.
 
 ### SCR-WALLET-KYC — Verificare identitate creator
 
-- Date legale, document, selfie/liveness dacă e cerut de furnizor.
+- Flux Sumsub: date legale, document, selfie/liveness dacă nivelul o cere.
 - Explicație de confidențialitate pe regimul țării + temei legal.
 - **Stări:** not_started, pending, approved, rejected, needs_more_info.
 
@@ -602,11 +652,12 @@ Hub-ul și fiecare secțiune sunt ecrane. Inventarul complet al controalelor est
 
 ### SCR-SETTINGS-SECURITY — Securitate
 
-- Schimbă parola, sesiuni, alerte login, 2FA (**[DESCHIS]** Q-TECH-02), dispozitive de încredere.
+- Schimbă parola, sesiuni, alerte login, MFA opțional pe cont (TOTP), dispozitive de încredere.
+- MFA devine obligatoriu înainte de prima retragere.
 
 ### SCR-SETTINGS-PRIVACY — Confidențialitate
 
-- Cont privat, cine poate comenta, cine poate scrie, cine vede listele, cine vede aprecierile, descărcări, duet, sugestii, status activitate, blocări.
+- Cont privat, cine poate comenta, cine poate scrie, cine vede listele, cine vede aprecierile, descărcări, duet, **permite altora să folosească sunetul meu original**, sugestii, status activitate, blocări.
 
 ### SCR-SETTINGS-BLOCKED — Conturi blocate
 
@@ -623,7 +674,7 @@ Hub-ul și fiecare secțiune sunt ecrane. Inventarul complet al controalelor est
 
 ### SCR-SETTINGS-WALLET — Portofel & plăți
 
-- Istoric, metode retragere, status KYC/AML/taxe, disponibilitate payout pe țară, chitanțe coins, PIN portofel (**[DESCHIS]** Q-MON-04).
+- Istoric, metode Stripe Connect, status KYC Sumsub / AML / taxe, disponibilitate payout pe țară, chitanțe coins, PIN retragere (creare/reset), MFA pentru retrageri.
 
 ### SCR-SETTINGS-LIVE — LIVE
 
@@ -705,6 +756,15 @@ Consola internă de moderare nu face parte din aplicația publică. Utilizatorul
 
 - Timeline simplu.
 
+### SCR-SOUND-COPYRIGHT — Rezultat copyright sunet
+
+- Match protejat: clipul nu se publică sau pista e mutată; motiv; contestă dacă utilizatorul deține drepturile sau are licență.
+- **Stări:** scanning, clear, muted, blocked, appeal_submitted.
+
+### SCR-SOUND-BLOCKED — Sunet blocat global
+
+- Pagina sunetului fără preview; clipurile existente urmează politica de mute/restricție din moderare.
+
 ---
 
 ## 16. Confidențialitate / GDPR (ecrane dedicate)
@@ -735,7 +795,7 @@ Pe lângă setările de date. Aceleași ecrane servesc GDPR, UK GDPR, LGPD și c
 ### SCR-FT-START — Pornește transfer
 
 - **Câmpuri:** username destinație, motiv opțional (max 200).
-- **Validări:** destinație existentă, diferită de sursă, ambele conturi ale aceluiași owner dovedit, fără transfer activ pe sursă, sursa are urmăritori, limite anti-abuz.
+- **Validări [CONFIRMAT]:** destinație existentă, diferită de sursă, ambele conturi dovedite, fără transfer activ, sursa are urmăritori, **maximum 1 transfer la 6 luni** per cont sursă.
 
 ### SCR-FT-VERIFY-SOURCE — Verificare cont sursă
 
@@ -748,14 +808,14 @@ Pe lângă setările de date. Aceleași ecrane servesc GDPR, UK GDPR, LGPD și c
 
 ### SCR-FT-REVIEW — Revizuire
 
-- Număr urmăritori eligibili, excluși (blocați, conturi șterse, minori cu restricții), dată expirare (implicit 14 zile, **[DESCHIS]** Q-FT-02), text notificare.
+- Număr urmăritori eligibili, excluși (blocați, conturi șterse, minori cu restricții), dată expirare **14 zile [CONFIRMAT]**, text notificare.
 - Confirmare finală.
 
 ### SCR-FT-STATUS — Status transfer (sursă și destinație)
 
 - Contoare: notificați, acceptați, refuzați, expirați, anulați.
 - Listă urmăritori cu status (vizibilă owner-ului; fără date în plus față de lista de urmăritori).
-- Acțiuni: Anulează transferul (oprește invitațiile pending; follow-urile deja acceptate rămân la destinație, cu excepția ferestrei de undo **[DESCHIS]** Q-FT-03).
+- Acțiuni: **Anulează cât timp este în așteptare** [CONFIRMAT] — oprește invitațiile pending; follow-urile deja acceptate rămân la destinație. Undo după accept rămâne **[DESCHIS]** Q-FT-03.
 
 ### SCR-FT-FOLLOWER-DECISION — deja SCR-NOTIF-FOLLOWER-TRANSFER
 
@@ -867,3 +927,5 @@ flowchart TD
 - Upload-ul lung se poate întrerupe și relua.
 - Portofelul și payout-ul respectă 18+ și matricea de țară.
 - UI-ul nu are string-uri hardcodate; EN și RO sunt complete la lansare.
+- „Folosește sunetul” respectă opt-out, block global și copyright.
+- Retragerea cere PIN + MFA; LIVE cere 18+, telefon, 30 zile, 1.000 urmăritori.

@@ -39,12 +39,13 @@ Identitatea vizuală este originală: paletă „cameleon” (cerneală, jad, am
 | Strat | Tehnologie |
 | --- | --- |
 | Mobil | Android, Kotlin, Jetpack Compose, Material 3 ca bază de componente, temă Chamey; applicationId `app.chamey.android` |
-| Repo / IaC | monorepo; infrastructură AWS CDK |
+| Repo / IaC | monorepo; infrastructură **AWS CDK în TypeScript** |
+| Payout / KYC | Stripe Connect (payout); Sumsub (KYC + screening sancțiuni) |
 | Identitate | Amazon Cognito (User Pool + Identity Pool unde e necesar) |
 | API | Amazon API Gateway (REST + WebSocket) + AWS Lambda |
 | Date | Amazon Aurora PostgreSQL |
-| Media | Amazon S3 (multipart reluabil), AWS Elemental MediaConvert, Amazon CloudFront; HLS + DASH |
-| Moderare media | Amazon Rekognition + filtre text proprii |
+| Media | Amazon S3 (multipart reluabil), AWS Elemental MediaConvert, worker audio, Amazon CloudFront; HLS + DASH; track audio separat |
+| Moderare media | Amazon Rekognition + filtre text + fingerprint audio / copyright screening |
 | LIVE | Amazon IVS (Interactive Video Service) + chat WebSocket |
 | Evenimente | Amazon EventBridge, Amazon SQS, Amazon SNS |
 | Push | Amazon SNS Mobile Push + Firebase Cloud Messaging (FCM) pe Android |
@@ -54,25 +55,26 @@ Identitatea vizuală este originală: paletă „cameleon” (cerneală, jad, am
 | Secrete | AWS Secrets Manager, AWS KMS |
 | Observabilitate | Amazon CloudWatch, AWS X-Ray, AWS WAF |
 
-Regiunea principală AWS: **eu-central-1 (Frankfurt)**. Livrarea media: **CloudFront global**. Contul AWS este al firmei, cu alerte de buget. Domeniul public rămâne de confirmat.
+Regiunea principală AWS: **eu-central-1 (Frankfurt)**. Livrarea media: **CloudFront global**. Contul AWS este al firmei, cu alerte de buget la **100 / 300 / 500 USD**, configurabile. Domeniul public rămâne de confirmat.
 
 ## Module acoperite
 
 1. Conturi — înregistrare, autentificare, verificare email, resetare parolă, sesiuni/dispozitive
 2. Feed — For You / Following, redare, semnale de recomandare, „Nu mă interesează”
-3. Upload — filmare în app max 8 minute; import din telefon max 1 oră; multipart reluabil S3; procesare fundal MediaConvert + Rekognition; streaming adaptiv HLS/DASH
+3. Upload — filmare în app max 8 minute; import din telefon max 1 oră; multipart reluabil S3; procesare fundal MediaConvert + Rekognition + extragere sunet; streaming adaptiv HLS/DASH
+3b. Sunete — „Folosește sunetul”, favorite, trim/volum, atribuire autor, opt-out refolosire, copyright screening
 4. Profil — profil propriu și al altora, bio, contoare, tab-uri, editare
 5. Interacțiuni — like, comentarii, share, bookmark, follow, blocare, raportare
 6. Mesaje — DM 1:1, cereri, citit/typing, cine îmi poate scrie
 7. Notificări — push + in-app, categorii, inclusiv transferul de urmăritori
-8. LIVE — pornire/vizionare, chat, cadouri, moderatori, eligibilitate; **în prima lansare**
+8. LIVE — 18+, telefon verificat, cont ≥ 30 zile, ≥ 1.000 urmăritori; **în prima lansare**
 9. Chamey Studio — analytics, clipuri, programare, performanță LIVE, monetizare
-10. Portofel — coins, cadouri, diamonds, payout; **în prima lansare**, 18+ și reguli pe țară
+10. Portofel — coins (nu expiră), cadouri, diamonds, payout Stripe Connect; PIN + MFA obligatorii la retragere
 11. Puncte — acumulare, folosire, limite anti-abuz
 12. Setări complete — toate secțiunile din inventarul de setări
-13. Moderare — automată, raportări, coadă umană, sancțiuni, apeluri
+13. Moderare — automată, raportări, coadă umană, SLA pe severitate, sancțiuni, apeluri, blocare globală sunete
 14. Confidențialitate globală — GDPR UE/SEE, UK GDPR, CCPA/CPRA, LGPD și alte regimuri; consimțământ, export, ștergere, vârstă 16+, jurnal
-15. Transfer de urmăritori — verificare duală, notificare individuală, acceptare explicită, expirare, audit, GDPR
+15. Transfer de urmăritori — verificare duală, expirare 14 zile, anulare cât e pending, max 1 transfer / 6 luni
 16. Compliance pe țări — KYC, AML, sancțiuni, taxe, disponibilitate payout (vezi `09-country-compliance.md`)
 
 ## Convenții de documentație
@@ -94,6 +96,7 @@ Regiunea principală AWS: **eu-central-1 (Frankfurt)**. Livrarea media: **CloudF
 - **Offline onest.** Aplicația arată clar ce e cache local și ce necesită rețea; acțiunile eșuate se pot reîncerca.
 - **Politică pe țară.** Vârsta, portofelul, payout-ul și textele legale urmează matricea de țară, nu o singură jurisdicție.
 - **Costul nu taie scope-ul v1.** LIVE, portofelul, upload-ul de 1 oră și lansarea globală rămân în prima lansare; costurile se estimează și se alarmează.
+- **Fără muzică protejată fără licență.** Sunetele originale se pot refolosi doar dacă autorul permite și fingerprint-ul nu găsește un match protejat.
 
 ## Ce nu este în Etapa 0
 
@@ -113,6 +116,6 @@ Regiunea principală AWS: **eu-central-1 (Frankfurt)**. Livrarea media: **CloudF
 | Specificație API | Livrat în Etapa 0 |
 | Arhitectură AWS + costuri | Livrat în Etapa 0 |
 | Roadmap | Livrat în Etapa 0 |
-| Întrebări deschise | Actualizat — deciziile din 25 dec 2026 sunt confirmate; rămân deschise doar punctele din `08` |
+| Întrebări deschise | Actualizat — deciziile 2–4 și 7–10 confirmate; domeniul rămâne de confirmat; 5–6 sunt launch blockers |
 | Compliance pe țări | Livrat în Etapa 0 |
 | Poartă Etapa 1 | Blocat până proprietarul scrie explicit „Aprobat” |

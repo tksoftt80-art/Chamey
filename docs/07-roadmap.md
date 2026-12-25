@@ -4,7 +4,7 @@ Plan de livrare după Etapa 0. Fiecare etapă are dependențe, livrabile și cri
 
 Etapa 0 (acest PR) livrează doar documentația. **Etapa 1 începe numai după ce proprietarul scrie explicit „Aprobat”.** Până atunci nu se scrie cod, CDK sau schelet de aplicație.
 
-Prima lansare publică include LIVE, portofel complet (coins, cadouri, diamonds, payout), upload import până la 1 oră, lansare globală EN+RO și compliance pe țări. Costul nu reduce acest scope.
+Prima lansare publică include LIVE, portofel complet (coins, cadouri, diamonds, payout Stripe Connect), upload import până la 1 oră, „Folosește sunetul”, lansare globală EN+RO și compliance pe țări. Costul nu reduce acest scope. Launch blockers (AML final, taxe, entitate, DPO, texte legale) nu blochează Etapa 1, dar blochează lansarea publică.
 
 ---
 
@@ -13,16 +13,16 @@ Prima lansare publică include LIVE, portofel complet (coins, cadouri, diamonds,
 | Etapă | Nume | Rezultat |
 | --- | --- | --- |
 | 0 | Documentație | Specificații complete în `/docs` |
-| 1 | Fundație | Monorepo, AWS CDK, medii, CI, schelet Android `app.chamey.android`, Cognito, i18n EN/RO |
+| 1 | Fundație | Monorepo, AWS CDK TypeScript, Budgets 100/300/500, schelet Android, Cognito, i18n EN/RO |
 | 2 | Conturi și profil | Signup, login, sesiuni, profil, țară, vârstă 16+, setări de bază |
-| 3 | Upload și redare | Multipart 1 h / filmare 8 min, MediaConvert HLS+DASH, CloudFront, player |
+| 3 | Upload și redare | Multipart 1 h / filmare 8 min, extragere sunet, HLS+DASH, CloudFront, player |
 | 4 | Feed și interacțiuni | For You/Following, like, comentarii, follow, share, bookmark |
-| 5 | Moderare și siguranță | Rekognition, rapoarte, sancțiuni, blocked |
+| 5 | Moderare și siguranță | Rekognition, fingerprint copyright, SLA, block sunete |
 | 6 | Mesaje și notificări | DM, cereri, push, inbox |
 | 7 | Confidențialitate, țări și setări complete | GDPR/UK/CCPA/LGPD, matrice țară, export, ștergere |
-| 8 | Transfer urmăritori | verificare duală, invitații, accept explicit |
-| 9 | LIVE | IVS, chat, moderatori, eligibilitate — **în v1** |
-| 10 | Portofel și cadouri | IAP, ledger, gifts, diamonds, KYC, AML, payout — **în v1** |
+| 8 | Transfer urmăritori | 14 zile, anulare pending, 1 / 6 luni |
+| 9 | LIVE | 18+, telefon, 30 zile, 1.000 urmăritori — **în v1** |
+| 10 | Portofel și cadouri | pachete coins, split 50/50, PIN+MFA, Sumsub, Stripe Connect — **în v1** |
 | 11 | Puncte | acumulare, redeem, anti-abuz |
 | 12 | Chamey Studio | analytics, programări, monetizare UI |
 | 13 | Hardening și lansare | performanță, cost, abuse, store listing |
@@ -51,13 +51,13 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 
 ## Etapa 1 — Fundație
 
-**Dependențe:** proprietarul scrie explicit **„Aprobat”**. Decizii deja confirmate: monorepo, AWS CDK, `eu-central-1`, applicationId `app.chamey.android`, cont AWS al firmei. Domeniul și pragurile exacte de buget pot rămâne deschise la start, cu valori temporare documentate.
+**Dependențe:** proprietarul scrie explicit **„Aprobat”**. Confirmate: monorepo, AWS CDK TypeScript, `eu-central-1`, applicationId `app.chamey.android`, cont AWS firmă, Budgets 100/300/500 USD. Domeniul rămâne de confirmat; Etapa 1 poate folosi un domeniu temporar documentat.
 
 **Livrabile:**
 
-- Monorepo: `android/`, `backend/`, `infra/` (CDK) — create abia în Etapa 1
+- Monorepo: `android/`, `backend/`, `infra/` (CDK TypeScript) — create abia în Etapa 1
 - Aplicație Android goală, applicationId `app.chamey.android`, temă Chamey, i18n EN/RO, ecrane placeholder
-- Cont AWS al firmei: `dev`/`staging` în `eu-central-1`, Cognito, API Gateway health, Aurora goală, AWS Budgets
+- Cont AWS al firmei: `dev`/`staging` în `eu-central-1`, Cognito, API Gateway health, Aurora goală, AWS Budgets 100/300/500 USD pe emailul proprietarului
 - Pipeline CI: lint, unit teste, assemble debug
 - Remote config minim (`GET /v1/config`)
 - Observabilitate de bază
@@ -109,10 +109,12 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 
 - Cameră max 8 minute + import max 1 oră / 8 GB + editor + copertă + publish
 - Multipart reluabil S3
-- Procesare fundal MediaConvert HLS + DASH + Rekognition
+- Procesare fundal MediaConvert HLS + DASH + Rekognition + extragere sunet
+- Fingerprint copyright pe audio
 - CloudFront global, player ABR
 - Status procesare pe profil + notificare
 - Drafturi locale
+- „Folosește sunetul”: pagină sunet, favorite, cameră preselectată, trim, mixer, atribuire autor
 
 **Acceptanță:**
 
@@ -120,6 +122,8 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 - Originalul nu e public
 - Upload întrerupt se reia din părțile deja urcate
 - Filmarea peste 8 minute și importul peste 1 oră sau 8 GB sunt respinse client + server
+- Un sunet original poate fi refolosit din pagina sunetului; opt-out și match copyright blochează folosirea nouă
+- Muzica protejată fără licență nu se publică
 - Stări uploading / processing / error sunt vizibile; utilizatorul poate părăsi ecranul în timpul procesării
 
 ---
@@ -162,6 +166,8 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 - Sancțiuni progresive + notice în app
 - Contestație
 - Restricted mode
+- Fingerprint copyright + block global sunet
+- SLA: critic/CSAM/siguranță 1 h; copyright/sunete 24 h; standard 48 h; apeluri 72 h
 
 **Acceptanță:**
 
@@ -170,6 +176,7 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 - Sancțiunea de upload blochează `POST /uploads`
 - Apelul se poate trimite o singură dată
 - Utilizatorul vede motivul pe categorii, nu scorurile brute Rekognition
+- Un sunet blocat global nu mai poate fi folosit; preview-ul de pe pagină se oprește
 
 ---
 
@@ -239,7 +246,9 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 - Fără ambele verificări, `start` eșuează
 - Niciun follow nu se mută fără accept
 - Expirarea lasă follow-ul la sursă
-- Anularea oprește invitațiile pending
+- Anularea e permisă cât transferul e în așteptare și oprește invitațiile pending
+- Invitațiile expiră în 14 zile
+- Un cont nu poate porni mai mult de 1 transfer la 6 luni
 - Fiecare item are status și eveniment de audit
 - Un urmăritor blocat este `skipped`, nu notificat inutil
 
@@ -247,7 +256,7 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 
 ## Etapa 9 — LIVE
 
-**Dependențe:** Etapa 5 și 6; eligibilitate decisă.
+**Dependențe:** Etapa 5 și 6. Eligibilitate confirmată: 18+, telefon verificat, 30 zile, 1.000 urmăritori.
 
 **Livrabile:**
 
@@ -260,7 +269,7 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 
 **Acceptanță:**
 
-- Host neeligibil nu primește stream key
+- Host sub 18, fără telefon verificat, sub 30 zile sau sub 1.000 urmăritori nu primește stream key
 - Viewer vede stream și chat
 - Host poate încheia; viewerii primesc `live.ended`
 - Mesajele filtrate nu apar
@@ -274,11 +283,12 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 
 **Livrabile:**
 
-- Pachete Google Play + confirmare server
-- Ledger coins/diamonds
+- Pachete Google Play confirmate + coins care nu expiră
+- Ledger coins/diamonds, split 50/50
 - Catalog cadouri + animație
-- Istoric
-- KYC, formular fiscal, AML, screening sancțiuni, payout pe țară
+- PIN retragere + MFA obligatoriu
+- Sumsub KYC + sancțiuni; Stripe Connect payout
+- Formular fiscal, AML, payout doar țări vendor + validate juridic
 - Hold și reconciliere
 
 **Acceptanță:**
@@ -288,7 +298,7 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 - Soldul nu poate deveni negativ
 - Istoricul arată `balance_after`
 - Sub 18 ani portofelul e blocat
-- Retragerea fără KYC, tax profile, screening clear sau țară `available` e respinsă
+- Retragerea fără KYC, tax profile, screening clear, PIN, MFA sau țară `available` e respinsă
 - Țările `waitlist`/`restricted`/`blocked` nu pot retrage
 
 ---
@@ -336,7 +346,7 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 
 ## Etapa 13 — Hardening și lansare
 
-**Dependențe:** Etapele 1–12. Prima lansare publică include LIVE, portofel complet, upload 1 h, i18n EN/RO și compliance pe țări.
+**Dependențe:** Etapele 1–12. Prima lansare publică include LIVE, portofel complet, upload 1 h, „Folosește sunetul”, i18n EN/RO și compliance pe țări. Launch blockers 5–6 trebuie închise cu contabilul și juristul înainte de store public.
 
 **Livrabile:**
 
@@ -345,7 +355,7 @@ Etapele 8–12 pot fi reordonate parțial, cu condiția ca 1–7 să fie stabile
 - Runbook incidente
 - Backup restore drill
 - Revizie costuri vs `06`
-- Moderare umană cu SLA
+- Moderare umană cu SLA pe severitate (1 h / 24 h / 48 h / 72 h)
 - Pen test de bază / checklist OWASP MASVS
 
 **Acceptanță:**
@@ -391,7 +401,7 @@ flowchart LR
 
 ## Scope prima lansare publică [CONFIRMAT]
 
-Prima lansare include Etapele 1–13: social video, upload 8 min / 1 h, LIVE, portofel complet cu payout, puncte, transfer urmăritori, Studio, moderare, confidențialitate globală și compliance pe țări.
+Prima lansare include Etapele 1–13: social video, upload 8 min / 1 h, „Folosește sunetul”, LIVE, portofel complet cu payout, puncte, transfer urmăritori, Studio, moderare, confidențialitate globală și compliance pe țări.
 
 Nu există variantă de lansare fără LIVE sau fără portofel.
 

@@ -2,7 +2,7 @@
 
 Arhitectura țintă pentru Chamey pe AWS, fluxurile principale, securitate, scalare și o estimare lunară pe trei praguri: **MVP**, **10.000 MAU**, **100.000 MAU**.
 
-Decizii confirmate: regiune principală **eu-central-1 (Frankfurt)**, **CloudFront global**, lansare globală, LIVE + portofel în v1, clipuri importate până la 1 oră, IaC **AWS CDK**, cont AWS al firmei cu alerte de buget. Costul nu reduce scope-ul v1; estimările de mai jos există pentru buget și alarme.
+Decizii confirmate: regiune principală **eu-central-1 (Frankfurt)**, **CloudFront global**, lansare globală, LIVE + portofel în v1, clipuri importate până la 1 oră, IaC **AWS CDK TypeScript**, Stripe Connect + Sumsub, alerte buget **100 / 300 / 500 USD**. Costul nu reduce scope-ul v1.
 
 Prețurile sunt listă publică, orientative. Nu includ TVA, support plan AWS, Google Play fee, KYC/AML/sanctions vendor sau salarii de moderare. Cursul și prețurile AWS se reconfirmă înainte de lansarea plătită.
 
@@ -17,7 +17,9 @@ Prețurile sunt listă publică, orientative. Nu includ TVA, support plan AWS, G
 - Evenimente: transactional outbox → EventBridge → SQS workers.
 - LIVE: Amazon IVS, nu un stack RTMP construit de la zero.
 - Date personale: regiune Frankfurt (`eu-central-1`); CloudFront global pentru playback HLS/DASH.
-- Infrastructura se descrie în AWS CDK, în monorepo.
+- Infrastructura se descrie în **AWS CDK TypeScript**, în monorepo.
+- Payout: Stripe Connect. KYC + sancțiuni: Sumsub.
+- Sunet: extragere audio + fingerprint copyright; fără muzică protejată fără licență.
 - Compliance pe țări (KYC, AML, sancțiuni, payout) rulează server-side; vezi `09-country-compliance.md`.
 
 ---
@@ -114,10 +116,14 @@ flowchart TB
 | RDS Proxy | pooling conexiuni Lambda → Aurora |
 | ElastiCache Redis | cache feed/profil, rate limit, typing, view counters, WS connections |
 | S3 | originale, renditions, coperți, export GDPR, replay LIVE |
-| MediaConvert | HLS + DASH ABR + thumbnail/preview + watermark download |
+| MediaConvert | HLS + DASH ABR + thumbnail/preview + watermark download + extracție audio |
+| Audio worker | Lambda/Fargate: AAC preview, waveform JSON, fingerprint job |
+| Fingerprint vendor | copyright screening (ACRCloud propus; vendorul exact rămâne de confirmat operațional) |
+| Stripe Connect | connected accounts + payout |
+| Sumsub | KYC, liveness, screening OFAC/UE/ONU/UK |
 | CloudFront | playback global HLS/DASH, imagini, signed URLs pentru conținut restricționat |
 | AWS Budgets | alerte de buget pe contul firmei |
-| AWS CDK | provisioning IaC (documentat aici; codul apare abia după „Aprobat”) |
+| AWS CDK TypeScript | provisioning IaC, inclusiv AWS Budgets 100/300/500 (codul apare abia după „Aprobat”) |
 | Rekognition | moderare video/imagine (nuditate, violență, etc.) |
 | IVS | ingest LIVE, transcodare live, playback low-latency, recording |
 | EventBridge | bus de domeniu (`video.uploaded`, `gift.sent`, `transfer.started`) |
@@ -178,10 +184,12 @@ Pași:
 3. Resume: clientul cere `GET /parts` și reurcă doar părțile lipsă.
 4. Complete: CompleteMultipartUpload + HEAD S3 (size, checksum dacă e trimis).
 5. Procesare în fundal: MediaConvert HLS + DASH 360/540/720/1080 după sursă, 30 fps cap, AAC audio. Unde e posibil, CMAF/fMP4 ca să nu dublăm inutil storage-ul.
-6. Rekognition Video: `StartContentModeration`; praguri conservative; orice label peste prag → coadă umană. Pentru clipuri lungi, job-ul rămâne asincron; progresul e vizibil în app.
-7. Coperta trece prin Rekognition Image.
-8. CloudFront global servește doar renditions, nu originalele. Origin Access Control pe S3.
-9. Notificare creator: procesat / respins / în review.
+6. Worker audio: extrage pista originală din S3, scrie `sounds/{soundId}/full.m4a`, preview, `waveform.json`, metadate durată/titlu. CloudFront servește preview-ul.
+7. Fingerprint / copyright screening pe audio. Match protejat fără licență → mute sau block, coadă copyright. Fără muzică protejată fără licență.
+8. Rekognition Video: `StartContentModeration`; praguri conservative; orice label peste prag → coadă umană.
+9. Coperta trece prin Rekognition Image.
+10. CloudFront global servește renditions și preview audio, nu originalele video.
+11. Notificare creator: procesat / respins / în review / copyright.
 
 ### 4.2 Feed și redare
 
@@ -261,9 +269,9 @@ Fan-out: batch-uri de 100 urmăritori, SQS, retry, DLQ. Fiecare item are status 
 
 1. Client cumpără prin Google Play Billing.
 2. `POST /wallet/iap/google/confirm` verifică token-ul la Google.
-3. Tranzacție SQL: `iap_purchases` + `ledger_entries` credit COIN + update balance.
-4. Cadou: debit COIN sender + credit DIAMOND host, atomic.
-5. Retragere: hold DIAMOND, review, payout extern, apoi `withdraw_paid` sau release.
+3. Tranzacție SQL: `iap_purchases` + `ledger_entries` credit COIN + update balance. Coins cumpărați nu expiră.
+4. Cadou: debit COIN sender + credit DIAMOND host (50% split), atomic.
+5. Retragere: PIN + MFA + KYC Sumsub + screening + hold DIAMOND → Stripe Connect payout → `withdraw_paid` sau release.
 
 ### 4.7 GDPR export / ștergere
 
@@ -393,12 +401,13 @@ Cifrele sunt **ordine de mărime**, rotunjite. Scope-ul v1 include LIVE, portofe
 | CloudFront VOD global | 100–190 | ~1.8 TB, blend global |
 | MediaConvert | 90–140 | HLS + DASH |
 | Rekognition | 150–220 | durată medie mai mare |
+| Audio extract + fingerprint | 20–60 | preview/waveform + copyright vendor, parțial în afara AWS |
 | IVS | 120–200 | LIVE în v1 |
 | OpenSearch | 30–70 | |
 | SQS/SNS/EventBridge/SES | 5–15 | |
 | WAF + CloudWatch + KMS + Backup + Budgets | 25–55 | |
 | Step Functions | 1–5 | |
-| **Total MVP** | **~700–1.250** | v1 complet, trafic mic |
+| **Total MVP** | **~750–1.350** | v1 complet + audio/copyright, trafic mic |
 
 ### 8.2 10.000 MAU
 
@@ -413,11 +422,12 @@ Cifrele sunt **ordine de mărime**, rotunjite. Scope-ul v1 include LIVE, portofe
 | CloudFront VOD global | 2.800–3.500 | ~34 TB blend |
 | MediaConvert | 900–1.400 | |
 | Rekognition | 1.500–2.100 | |
+| Audio extract + fingerprint | 150–400 | |
 | IVS | 1.600–2.100 | |
 | OpenSearch | 120–220 | |
 | Cozi / email / push | 20–40 | |
 | WAF / logs / KMS / Backup / GuardDuty / Budgets | 80–160 | |
-| **Total 10k MAU** | **~7.600–10.700** | CDN + LIVE + moderare |
+| **Total 10k MAU** | **~7.800–11.200** | CDN + LIVE + moderare + audio |
 
 ### 8.3 100.000 MAU
 
@@ -432,11 +442,12 @@ Cifrele sunt **ordine de mărime**, rotunjite. Scope-ul v1 include LIVE, portofe
 | CloudFront VOD global | 24.000–34.000 | ~422 TB blend global |
 | MediaConvert | 9.000–14.000 | |
 | Rekognition | 16.000–22.000 | |
+| Audio extract + fingerprint | 1.500–4.000 | |
 | IVS | 15.000–19.000 | |
 | OpenSearch | 400–800 | |
 | Cozi / email / push | 80–150 | |
 | WAF / logs / KMS / Backup / GuardDuty / Budgets | 300–600 | |
-| **Total 100k MAU** | **~69.000–99.000** | sensibil la minute vizionate, importuri lungi și LIVE |
+| **Total 100k MAU** | **~71.000–104.000** | sensibil la minute vizionate, importuri lungi, LIVE și fingerprint |
 
 ### 8.4 Ce mișcă factura cel mai mult
 
@@ -455,17 +466,17 @@ Leviere care **nu** scot funcții din v1:
 - eligibilitate LIVE
 - IVS recording doar dacă replay e on
 
-### 8.5 Alerte de buget
+### 8.5 Alerte de buget [CONFIRMAT]
 
-Contul AWS al firmei are **AWS Budgets** pe `dev`, `staging`, `prod` și pe costul total lunar.
+Contul AWS al firmei are **AWS Budgets**, configurabile în CDK TypeScript.
 
-Alarme recomandate până la confirmarea pragurilor exacte (**[DESCHIS]** Q-TECH-09):
+Praguri implicite pe costul lunar total:
 
-- 50% / 80% / 100% din bugetul lunar aprobat
-- anomalie zilnică CloudFront, MediaConvert, Rekognition, IVS
-- notificare email + SNS către owner-ul de billing
+- **100 USD**
+- **300 USD**
+- **500 USD**
 
-Pragurile în USD rămân de confirmat de proprietar. Lipsa pragurilor nu blochează documentația; le configurează Etapa 1 după „Aprobat”.
+Notificare: emailul proprietarului. Pragurile rămân editabile fără schimbare de produs. Alarmele de anomalie pe CloudFront / MediaConvert / Rekognition / IVS / fingerprint rămân în CloudWatch.
 
 ---
 
@@ -473,7 +484,8 @@ Pragurile în USD rămân de confirmat de proprietar. Lipsa pragurilor nu bloche
 
 - Google Play: comision IAP (de regulă 15% în programele pentru dezvoltatori mici, de confirmat)
 - FCM: de regulă fără cost Google pentru volumul uzual
-- Furnizor KYC / payout / screening sancțiuni / AML
+- Stripe Connect (payout) și Sumsub (KYC + sancțiuni)
+- Vendor fingerprint audio / copyright
 - Domeniu, certificate (ACM e gratuit)
 - Moderatori umani
 - Texte legale / DPO
@@ -511,4 +523,6 @@ Etapa 0 nu creează aceste medii.
 - Estimarea de costuri este revizuită cu calculatorul AWS înainte de lansarea plătită.
 - Upload-ul de 1 oră este multipart reluabil; redarea este HLS/DASH prin CloudFront global.
 - LIVE și portofelul sunt în arhitectura v1.
-- Alertele de buget există pe contul AWS al firmei.
+- Alertele de buget există pe contul AWS al firmei, la 100 / 300 / 500 USD.
+- Pipeline-ul extrage sunetul și rulează copyright screening.
+- Payout trece prin Stripe Connect; KYC/sancțiuni prin Sumsub.

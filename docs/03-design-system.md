@@ -303,6 +303,36 @@ Fiecare componentă listează variante, stări și note de accesibilitate.
 - Stânga jos: username, descriere, sunet marquee
 - Scrim bottom obligatoriu
 
+**`ChameySoundBadge`**
+
+- Pill pe overlay: icon notă + titlu marquee + autor
+- Tap titlu → pagina sunetului; tap autor → profil
+- Stări: available, reuse_off, blocked, muted
+
+**`ChameySoundPageHeader`**
+
+- Waveform static, titlu `h1`, autor, contor clipuri
+- CTA primary „Folosește sunetul”; secondary favorite; preview play
+
+**`ChameyWaveformTrimmer`**
+
+- Waveform 64 dp height, handle start/end 48 dp hit
+- Selecție jade 24% ; timp tabular
+- Reduce motion: fără animație de playhead rapidă, doar poziție
+
+**`ChameyVolumeMixer`**
+
+- Două slidere etichetate: „Sunet clip” și „Sunet ales”
+- Valoare 0–100, haptic la capete dacă `a11y.haptic`
+
+**`ChameySoundRow`**
+
+- Folosit în picker și favorite: titlu, autor, durată, play, heart
+
+**`ChameyPinPad`**
+
+- 6 celule, nu afișează cifrele; eroare + lock countdown
+
 **`ChameyVideoGridItem`**
 
 - 9:16, views, badge status (processing, rejected, scheduled, private)
@@ -403,6 +433,7 @@ Set minim:
 - Feed: heart, comment, bookmark, share, gift, more, music, follow plus
 - Cameră: flip, flash, timer, speed, beauty, grid
 - LIVE: live, viewers, gift, mod, mic, end
+- Sunet: note, waveform, favorite heart, scissors trim, speaker mix
 - Studio: chart, calendar, wallet
 - Setări: lock, bell, eye, globe, accessibility, storage
 - Sistem: check, close, warning, offline, search

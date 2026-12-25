@@ -195,7 +195,7 @@ Response:
 }
 ```
 
-Dacă email neverificat: 403 `EMAIL_NOT_VERIFIED` + token limitat sau fără tokeni sociali, după decizia Q-TECH-02.
+Dacă email neverificat: 403 `EMAIL_NOT_VERIFIED`. MFA pe cont e opțional; MFA e obligatoriu la retragere.
 
 ### POST `/v1/auth/refresh`
 
@@ -361,7 +361,59 @@ Tipuri: `impression`, `watch`, `skip`, `not_interested`, `profile_open`.
 
 ### GET `/v1/sounds/{soundId}`
 
-### GET `/v1/sounds/{soundId}/videos?cursor=`
+Titlu, autor, durată, usage_count, preview URL, waveform URL, reuse_allowed, status, viewer.favorited.
+
+### GET `/v1/sounds/{soundId}/videos?sort=popular|new&cursor=`
+
+### POST `/v1/sounds/{soundId}/favorite`
+
+### DELETE `/v1/sounds/{soundId}/favorite`
+
+### GET `/v1/me/sounds/favorites?cursor=`
+
+### GET `/v1/sounds/picker?tab=for_you|favorites|recent&q=`
+
+### POST `/v1/sounds/{soundId}/report`
+
+```json
+{ "reasonCode": "copyright", "details": "melodie comercială" }
+```
+
+### POST `/v1/videos/{videoId}/sound`
+
+Atașează / actualizează sunetul pe draft sau clip propriu.
+
+```json
+{
+  "soundId": "...",
+  "startMs": 1200,
+  "endMs": 16200,
+  "originalVolume": 20,
+  "soundVolume": 100
+}
+```
+
+422 dacă sunetul e blocked / reuse_disabled / copyright_blocked.
+
+### PATCH `/v1/videos/{videoId}/sound-reuse`
+
+```json
+{ "allowSoundReuse": false }
+```
+
+### GET `/v1/videos/{videoId}/copyright-check`
+
+Status fingerprint.
+
+### POST `/v1/videos/{videoId}/copyright-appeal`
+
+Contestație cu dovadă de licență / drepturi.
+
+Admin (consolă internă, nu client public):
+
+- `POST /internal/sounds/{soundId}/block` — block global + audit
+- `POST /internal/sounds/{soundId}/mute-existing`
+- `POST /internal/sounds/{soundId}/restore`
 
 ### GET `/v1/discover`
 
@@ -644,13 +696,15 @@ WebSocket (vezi §12) livrează `dm.message`, `dm.typing`, `dm.read`.
     "eligible": false,
     "checks": [
       { "code": "age_adult", "ok": true },
-      { "code": "min_followers", "ok": false, "required": 50, "actual": 12 }
+      { "code": "phone_verified", "ok": true },
+      { "code": "account_age_days", "ok": false, "required": 30, "actual": 12 },
+      { "code": "min_followers", "ok": false, "required": 1000, "actual": 12 }
     ]
   }
 }
 ```
 
-Pragurile sunt configurabile — **[DESCHIS]** Q-LIVE-01.
+Praguri **[CONFIRMAT]:** 18+, telefon verificat, cont ≥ 30 zile, ≥ 1.000 urmăritori.
 
 ### POST `/v1/live/sessions`
 
@@ -765,7 +819,7 @@ Vârstă, țară, KYC, tax, AML, sancțiuni, payout availability.
 
 ### GET `/v1/wallet/packages`
 
-Pachete coins + `productId` Google Play.
+Pachete coins + `productId` Google Play: 70; 350+15; 700+50; 1.400+150; 3.500+500; 7.000+1.200. Coins cumpărați nu expiră.
 
 ### POST `/v1/wallet/iap/google/confirm`
 
@@ -781,7 +835,25 @@ Serverul verifică la Google Play Developer API, apoi creditează ledger.
 
 ### POST `/v1/wallet/kyc/start`
 
+Pornește applicant Sumsub. Token SDK către client.
+
 ### GET `/v1/wallet/kyc`
+
+### POST `/v1/wallet/pin`
+
+```json
+{ "pin": "482915", "pinConfirm": "482915" }
+```
+
+### POST `/v1/wallet/pin/reset`
+
+```json
+{ "password": "...", "mfaCode": "123456", "emailCode": "654321", "newPin": "482915" }
+```
+
+### POST `/v1/wallet/mfa/setup`
+
+Obligatoriu înainte de prima retragere dacă MFA e off.
 
 ### GET `/v1/wallet/tax-profile`
 
@@ -804,11 +876,13 @@ TIN-ul nu se loghează și nu se întoarce în clar.
 
 ### POST `/v1/wallet/withdrawals`
 
-Idempotent. Verifică 18+, KYC `approved`, tax profile `verified`, screening `clear`, AML fără hold, `payout_availability=available`.
+Idempotent. Verifică 18+, KYC Sumsub `approved`, tax profile `verified`, screening Sumsub `clear`, AML fără hold, `payout_availability=available`, PIN, MFA.
 
 ```json
-{ "diamonds": 10000, "payoutMethodId": "..." }
+{ "diamonds": 10000, "payoutMethodId": "...", "pin": "482915", "mfaCode": "123456" }
 ```
+
+5 PIN-uri greșite → 429/`pin_locked` 15 min; 10 → 24 h.
 
 ### GET `/v1/wallet/withdrawals?cursor=`
 
@@ -960,6 +1034,8 @@ Alias: `GET /v1/gdpr/requests`.
 
 ### POST `/v1/follower-transfers`
 
+409 dacă există transfer în ultimele 6 luni pe contul sursă.
+
 ```json
 { "targetUsername": "ana.studio", "reason": "Mut proiectul pe contul de creator" }
 ```
@@ -997,6 +1073,8 @@ Status + contoare. Vizibil sursei și destinației.
 Pornește fan-out doar dacă ambele verificări sunt complete. Idempotent.
 
 ### POST `/v1/follower-transfers/{id}/cancel`
+
+Permis cât transferul e în așteptare (`verifying|verified|notifying|active` cu item-uri pending). Invitațiile pending devin `cancelled`.
 
 ### GET `/v1/follower-transfers?cursor=`
 
@@ -1122,3 +1200,6 @@ Transfer neverificat:
 - Upload-ul respectă 8 minute / 1 oră / 8 GB și resume multipart.
 - Portofelul și payout-ul aplică 18+, KYC, taxe, AML, sancțiuni și matricea de țară.
 - `Accept-Language` livrează EN/RO și cade pe EN.
+- Sunetele: favorite, trim, mixer, opt-out, report, copyright check.
+- Retragerea cere PIN + MFA; LIVE aplică 18+, telefon, 30 zile, 1.000 urmăritori.
+- Transferul expiră în 14 zile și e limitat la 1 / 6 luni.

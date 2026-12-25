@@ -120,7 +120,7 @@ Niveluri:
 
 Documentele stau la vendor / S3 KYC privat. În Aurora: status, pointeri, timestamps.  
 Respingerea KYC blochează payout, nu șterge automat contul.  
-Furnizorul KYC rămâne **[DESCHIS]** Q-TECH-10.
+Furnizor confirmat: **Sumsub** pentru KYC și screening sancțiuni.
 
 Ecrane: `SCR-WALLET-KYC`, plus `SCR-WALLET-TAX` pentru formularul fiscal.
 
@@ -142,7 +142,7 @@ Monitorizare pe ledger, IAP, cadouri și retrageri:
 Tabele: `aml_rules`, `aml_alerts`, `aml_cases`.  
 Un caz AML deschis blochează retragerea. Soldul nu se confiscă automat; decizia e umană + audit.
 
-Limite implicite până la confirmare financiară (**[DESCHIS]** Q-MON-09):
+Limite implicite; valorile finale sunt **Blocante pentru lansare — contabil & jurist** (Q-MON-09):
 
 - payout minim: echivalent 50 EUR
 - hold payout: 14 zile de la acumularea diamonds
@@ -155,7 +155,7 @@ Limite implicite până la confirmare financiară (**[DESCHIS]** Q-MON-09):
 Screening la: signup (țară), KYC, adăugare metodă payout, fiecare retragere, și periodic pe creatorii cu sold diamonds.
 
 Liste: **OFAC**, **UE**, **ONU**, plus liste UK dacă `policy_country = GB`.  
-Vendorul de screening rămâne **[DESCHIS]** Q-LEG-11; până atunci arhitectura prevede un adapter, nu o listă hardcodată în client.
+Vendor confirmat: **Sumsub**. Screening OFAC, UE, ONU, UK HMT, plus liste naționale din preset-ul Sumsub. Clientul nu ține liste.
 
 Rezultate:
 
@@ -191,16 +191,53 @@ Seed inițial (de validat juridic/financiar, nu listă exhaustivă de lansare):
 
 | Țară | App | Payout | Note |
 | --- | --- | --- | --- |
-| RO, DE, FR, IT, ES, NL, IE, PL, AT, BE, PT, SE, DK, FI | allowed, 16+ | available după KYC | GDPR_EU, SEPA |
-| GB | allowed, 16+ | available după KYC | UK_GDPR |
-| US | allowed, 16+ | available după KYC + tax | CCPA după stat; payout vendor |
-| BR | allowed, 16+ | waitlist până la rails locale | LGPD |
-| CA | allowed, 16+ | available după KYC | PIPEDA |
-| JP | allowed, 16+ | waitlist | APPI |
+| RO, DE, FR, IT, ES, NL, IE, PL, AT, BE, PT, SE, DK, FI | allowed, 16+ | waitlist până la validare juridică; apoi available | Stripe+Sumsub, GDPR_EU |
+| GB | allowed, 16+ | waitlist până la validare juridică | Stripe+Sumsub, UK_GDPR |
+| US | allowed, 16+ | waitlist până la validare juridică | Stripe+Sumsub, tax |
+| BR | allowed, 16+ | waitlist | Sumsub da; Stripe Connect payout nu pe lista standard |
+| CA | allowed, 16+ | waitlist până la validare juridică | Stripe+Sumsub |
+| JP | allowed, 16+ | waitlist | Sumsub da; Stripe Connect payout nu pe lista standard |
 | Țări sancționate (listă versionată OFAC/UE/ONU) | blocked | blocked | screening |
 | Restul | allowed dacă nu e blocked | waitlist implicit | ROW_DEFAULT |
 
-Lista exactă de țări `available` la lansare este **[DESCHIS]** Q-LEG-12. Până atunci, implementarea citește matricea, nu o listă din client.
+**Regulă confirmată:** payout `available` doar dacă țara e acceptată de **Stripe Connect** și **Sumsub** și e **validată juridic**. Până la validarea juridică, țările vendor-eligible rămân `waitlist`.
+
+### Acoperire Stripe Connect (payout)
+
+Connect cross-border payouts, documentație Stripe: platforma și connected account trebuie să fie în:
+
+AU, AT, BE, BG, CA, HR, CY, CZ, DK, EE, FI, FR, DE, GR, HU, IE, IT, LV, LI, LT, LU, MT, NL, NO, PL, PT, RO, SG, SK, SI, ES, SE, CH, GB, US.
+
+Stripe acceptă plăți/platformă și în alte țări (ex. BR, JP, MX, AE, NZ), dar payout-ul Connect standard către connected accounts urmează lista de mai sus. Țările din afara listei: `waitlist` până la un rail alternativ aprobat.
+
+Sursa se reconfirmă la implementare: `https://docs.stripe.com/connect/cross-border-payouts`.
+
+### Acoperire Sumsub
+
+- KYC: documente din **220+** țări și teritorii.
+- Sancțiuni/AML: **240+** țări și teritorii; liste OFAC, UN, EU, HMT/UK, DFAT și liste naționale.
+- O țară poate trece KYC Sumsub și totuși să nu aibă payout, dacă Stripe Connect nu o acoperă.
+
+### Țări candidate payout la lansare
+
+Intersecția Stripe Connect ∩ Sumsub, **în așteptarea validării juridice**:
+
+RO, DE, FR, IT, ES, NL, IE, PL, AT, BE, PT, SE, DK, FI, GR, HU, CZ, BG, HR, CY, EE, LV, LT, LU, MT, SK, SI, GB, US, CA, AU, SG, CH, NO, LI.
+
+BR, JP, MX și restul lumii: app allowed dacă nu e blocked; payout `waitlist`.  
+Țări sancționate: `blocked`.
+
+---
+
+## 9b. Drepturi muzicale
+
+Regulă confirmată: **fără muzică protejată fără licență**.
+
+- v1 nu oferă bibliotecă comercială nelicențiată.
+- Sunetul original al unui clip poate fi refolosit doar dacă autorul permite și fingerprint-ul e `clear` sau `licensed`.
+- Match protejat: clipul nu se publică sau pista se mute; utilizatorul poate contesta cu dovadă de drepturi.
+- SLA copyright/sunete: 24 h.
+- Detalii produs: pagina sunetului, opt-out, block global — `01`, `04`, `05`.
 
 ---
 
@@ -231,7 +268,8 @@ Orice schimbare de politică este versionată și auditată.
 | Conturi | age gate și legal pack după `policy_country` |
 | Portofel | 18+, țară wallet available, taxe Play |
 | Payout | matrice + KYC + tax + AML + sancțiuni |
-| LIVE host | 18+ și țară allowed |
+| LIVE host | 18+, telefon verificat, 30 zile, 1.000 urmăritori, țară allowed |
+| Sunete | fingerprint + opt-out + fără muzică nelicențiată |
 | Setări | limbă, țară, formulare fiscale, Do Not Sell, KYC status |
 | Notificări | locale user + texte compliance |
 | GDPR/privacy | drepturi după regim, același export/ștergere |
@@ -252,7 +290,6 @@ Detalii în `01-screens-spec.md`, `04-database-schema.md`, `05-api-spec.md`.
 ## 13. Ce rămâne de confirmat
 
 - Domeniul final (nu schimbă matricea).
-- Lista finală de țări cu payout `available` la lansare.
-- Vendor KYC, payout și screening sancțiuni.
-- Praguri AML exacte și tratamentul TVA/facturare cu contabilul.
-- Entitate juridică, DPO, reprezentanți UE/UK dacă sunt ceruți.
+- Validarea juridică a țărilor candidate de payout.
+- Launch blockers: AML final, taxe, entitate, DPO, texte legale.
+- Vendor fingerprint audio (ACRCloud propus).

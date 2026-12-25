@@ -23,7 +23,7 @@ Valorile implicite sunt propunerea de lansare.
 | ID | Setare | Control | Valori | Implicit | Persistenta | Impact client | Impact backend |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `account.email` | Email | navigare + formular | email valid | cel de la signup | server | afișează email mascat | Cognito + `users.email`; verificare noul email; notificare pe vechiul |
-| `account.phone` | Telefon | navigare + formular | E.164 sau gol | gol | server | afișare mascată | opțional; folosit la recovery / LIVE dacă se decide |
+| `account.phone` | Telefon | navigare + formular | E.164 sau gol | gol | server | afișare mascată | verificare obligatorie pentru LIVE host |
 | `account.username` | Username | text | reguli username | cel ales | server | actualizează handle peste tot | unicitate; cooldown 14 zile; redirect vechi 30 zile |
 | `account.displayName` | Nume afișat | text | 1–50 | prenume + nume | server | profil, comentarii | `profiles.display_name` |
 | `account.language` | vezi secțiunea Limbă | — | — | — | — | — | — |
@@ -44,7 +44,7 @@ Valorile implicite sunt propunerea de lansare.
 | `security.sessions` | Sesiuni și dispozitive | navigare | listă | — | server | listă | `user_sessions` |
 | `security.loginAlerts` | Alerte la autentificare nouă | toggle | on/off | on | server | push/email | eveniment `auth.new_device` |
 | `security.trustedDevices` | Dispozitive de încredere | listă + revocare | — | dispozitivul curent după 2FA/email | server | mai puține challenge-uri | `trusted_devices` |
-| `security.twoFactor` | Autentificare în doi pași | toggle + setup | off, email, TOTP **[DESCHIS]** | off | server | challenge la login | Cognito MFA |
+| `security.twoFactor` | MFA pe cont | toggle + setup | off, TOTP | off | server | challenge la login dacă e on | Cognito MFA; **obligatoriu înainte de retragere** chiar dacă login-ul rămâne fără MFA |
 | `security.biometricUnlock` | Deblocare biometrică aplicație | toggle | on/off | off | local | cere biometric la resume după timeout | niciunul |
 | `security.appLockTimeout` | Blocare după inactivitate | single-select | imediat, 1 min, 5 min, 15 min, niciodată | 5 min | local | lock screen | niciunul |
 | `security.downloadLoginHistory` | Descarcă istoricul de autentificări | acțiune | — | — | server | fișier | export din `auth_events` (GDPR) |
@@ -68,6 +68,7 @@ Valorile implicite sunt propunerea de lansare.
 | `privacy.commentKeywordFilter` | Cuvinte blocate în comentarii | listă text | max 100 termeni | gol | server | — | filtru pe comentariile de pe clipurile mele |
 | `privacy.allowDownload` | Permite descărcarea clipurilor mele | toggle | on/off | off | server | buton download | watermark + URL doar dacă on |
 | `privacy.allowDuet` | Permite duet/remix | toggle | on/off | on | server | CTA duet | flag pe video **[DESCHIS]** Q-PROD-05 |
+| `privacy.allowSoundReuse` | Permite altora să folosească sunetul meu original | toggle | on/off | on | server | CTA Folosește sunetul pe sunetele mele noi | `users.allow_sound_reuse`; clipurile pot override la publish |
 | `privacy.whoCanMention` | Cine mă poate menționa | single-select | everyone, followers, nobody | everyone | server | — | validare mențiuni |
 | `privacy.whoCanTag` | Cine mă poate eticheta | single-select | everyone, followers, nobody | followers | server | — | validare tag |
 | `privacy.blockedAccounts` | Conturi blocate | navigare | listă | gol | server | ascunde conținut | `blocks` |
@@ -142,7 +143,8 @@ Agregare: like-urile și follow-urile se grupează („Ana și alți 12 ți-au a
 | ID | Setare | Control | Valori | Implicit | Persistenta | Impact client | Impact backend |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `wallet.history` | Istoric tranzacții | navigare | — | — | server | listă | ledger |
-| `wallet.pinEnabled` | PIN portofel | toggle + setup | on/off | off **[DESCHIS]** | both | cere PIN la cumpărare/cadou scump/retragere | hash PIN server-side dacă e activ |
+| `wallet.withdrawPin` | PIN retragere | acțiune setup/reset | 6 cifre | nesetat | server | obligatoriu la retragere | hash Argon2; lock după eșecuri |
+| `wallet.withdrawMfa` | MFA la retragere | read-only required | on | on | server | challenge MFA | nu se poate retrage fără MFA activ |
 | `wallet.confirmExpensiveGifts` | Confirmă cadourile scumpe | toggle | on/off | on | both | dialog | prag server oricum |
 | `wallet.expensiveGiftThreshold` | Prag confirmare | single-select | 50, 100, 500, 1000 coins | 100 | both | — | validare |
 | `wallet.payoutMethod` | Metodă retragere | navigare | IBAN / provider | gol | server | — | tokenizat, nu stocăm date complete card |
@@ -183,7 +185,8 @@ Notificările de plată eșuată, refund și retragere nu pot fi oprite.
 | `studio.defaultVisibility` | Vizibilitate implicită clip nou | single-select | public, followers, private | public | both | publish form | — |
 | `studio.defaultAllowComments` | Comentarii implicite | toggle | on/off | on | both | publish form | — |
 | `studio.watermarkDownloads` | Watermark la descărcare | toggle | on/off | on | server | — | MediaConvert overlay dacă download permis |
-| `studio.autoCaptions` | Generează subtitrări automat | toggle | on/off | on | server | — | job captions **[DESCHIS]** Q-TECH-06 |
+| `studio.autoCaptions` | Generează subtitrări automat | toggle | on/off | off | server | — | fără Transcribe în v1 **[DESCHIS]** Q-TECH-06 |
+| `studio.defaultAllowSoundReuse` | Refolosire sunet implicită la clip nou | toggle | on/off | urmează `privacy.allowSoundReuse` | both | publish form | override per video |
 | `studio.commentInboxAlerts` | Alerte comentarii noi pe clipurile mele | toggle | on/off | on | server | — | notificări Studio |
 
 ---
@@ -294,5 +297,7 @@ Fiecare schimbare de consimțământ scrie un rând în `consent_events` cu vers
 - Fiecare ID din acest inventar există în API sau este marcat `local`.
 - Valorile implicite coincid cu seed-ul de backend.
 - Setările de minori, vârstă portofel, sancțiuni comunitate și hold sancțiuni internaționale nu pot fi ocolite din client.
+- PIN-ul de retragere și MFA la retragere nu pot fi dezactivate.
+- Opt-out-ul de refolosire sunet blochează utilizările noi; clipurile deja publicate rămân, cu excepția block-ului global / copyright.
 - Schimbarea țării reevaluează politicile înainte de a permite payout.
 - Schimbarea unui consimțământ produce un eveniment de jurnal, nu doar un update in-place.
