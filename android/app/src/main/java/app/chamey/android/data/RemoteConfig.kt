@@ -8,6 +8,10 @@ data class RemoteConfig(
     val maintenance: Boolean,
     val accountsEnabled: Boolean,
     val feedEnabled: Boolean,
+    val termsVersion: String,
+    val privacyVersion: String,
+    val minAppAge: Int,
+    val passwordMinLength: Int,
 )
 
 class ConfigParseException(message: String) : Exception(message)

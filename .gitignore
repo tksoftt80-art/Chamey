@@ -3,6 +3,7 @@
 *.keystore
 *.p12
 *.pem
+!backend/certs/rds-global-bundle.pem
 *.key
 *.mobileprovision
 keystore.properties

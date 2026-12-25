@@ -24,6 +24,14 @@ export type RemoteConfig = {
     wallet: boolean;
     maintenance: boolean;
   };
+  legal: {
+    termsVersion: string;
+    privacyVersion: string;
+  };
+  auth: {
+    minAppAge: number;
+    passwordMinLength: number;
+  };
 };
 
 function requiredEnv(name: string): string {
@@ -87,6 +95,14 @@ export function loadRemoteConfig(): RemoteConfig {
       live: requiredBool("CHAMEY_FEATURE_LIVE"),
       wallet: requiredBool("CHAMEY_FEATURE_WALLET"),
       maintenance: requiredBool("CHAMEY_FEATURE_MAINTENANCE"),
+    },
+    legal: {
+      termsVersion: requiredEnv("CHAMEY_TERMS_VERSION"),
+      privacyVersion: requiredEnv("CHAMEY_PRIVACY_VERSION"),
+    },
+    auth: {
+      minAppAge: requiredInt("CHAMEY_MIN_APP_AGE"),
+      passwordMinLength: requiredInt("CHAMEY_PASSWORD_MIN_LENGTH"),
     },
   };
 }

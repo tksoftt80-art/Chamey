@@ -9,7 +9,7 @@ Monorepo pentru aplicația Android Chamey.
 | [`backend/`](./backend/) | API TypeScript pe AWS Lambda |
 | [`infra/`](./infra/) | AWS CDK TypeScript, mediu `test`, `eu-central-1` |
 
-Etapa curentă: **Etapa 1 — Fundație**. Etapa 2 (conturi, login, profil) nu este implementată.
+Etapa curentă: **Etapa 2 — Conturi și autentificare**. Feed, upload, LIVE și portofel nu sunt implementate.
 
 ## Cerințe
 
@@ -37,3 +37,5 @@ APK debug: `android/app/build/outputs/apk/debug/app-debug.apk`.
 Deploy-ul pe mediul `test` folosește OIDC din GitHub Actions, fără chei statice. Pașii de acces sunt în [`docs/11-etapa-1-aws-access.md`](./docs/11-etapa-1-aws-access.md).
 
 Nicio cheie de semnare, parolă sau secret AWS nu aparține acestui repository.
+
+Pentru APK-uri de test cu aceeași semnătură la fiecare build, setează în GitHub Actions secretele `CHAMEY_TEST_KEYSTORE_BASE64`, `CHAMEY_TEST_KEYSTORE_PASSWORD`, `CHAMEY_TEST_KEY_ALIAS` și `CHAMEY_TEST_KEY_PASSWORD`. Fără ele, CI folosește keystore-ul debug implicit.

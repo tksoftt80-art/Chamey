@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { evaluateAge } from "../src/auth/age.js";
+import { passwordIssues } from "../src/auth/password.js";
+import { validateSignup } from "../src/auth/validation.js";
+
+const validSignup = {
+  email: "ana@example.com",
+  password: "ParolaLunga1",
+  firstName: "Ana",
+  lastName: "Pop",
+  username: "ana.pop",
+  birthDate: "1998-04-12",
+  declaredCountry: "RO",
+  locale: "ro",
+  acceptedTermsVersion: "2026-12-01",
+  acceptedPrivacyVersion: "2026-12-01",
+  termsAccepted: true,
+  privacyAccepted: true,
+  marketingOptIn: false,
+};
+
+describe("age gate", () => {
+  it("rejects users younger than 16", () => {
+    const result = evaluateAge("2012-12-26", 16, new Date("2026-12-25T00:00:00Z"));
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.issue, "under_min_age");
+    }
+  });
+
+  it("accepts a 16th birthday and marks teen", () => {
+    const result = evaluateAge("2010-12-25", 16, new Date("2026-12-25T00:00:00Z"));
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.age, 16);
+      assert.equal(result.ageBand, "teen");
+    }
+  });
+
+  it("marks 18+ as adult", () => {
+    const result = evaluateAge("2008-12-25", 16, new Date("2026-12-25T00:00:00Z"));
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.ageBand, "adult");
+    }
+  });
+});
+
+describe("password rules", () => {
+  it("matches Cognito policy: min 10, lowercase, digit", () => {
+    assert.deepEqual(passwordIssues("short1"), ["too_short"]);
+    assert.ok(passwordIssues("PAROLALUNGA1").includes("missing_lowercase"));
+    assert.ok(passwordIssues("ParolaLunga").includes("missing_digit"));
+    assert.deepEqual(passwordIssues("ParolaLunga1"), []);
+  });
+});
+
+describe("signup validation", () => {
+  it("accepts a complete payload", () => {
+    const result = validateSignup(validSignup);
+    assert.equal(result.issues.length, 0);
+    assert.equal(result.input?.email, "ana@example.com");
+  });
+
+  it("rejects missing consent", () => {
+    const result = validateSignup({ ...validSignup, termsAccepted: false, privacyAccepted: false });
+    assert.ok(result.issues.some((issue) => issue.field === "termsAccepted"));
+    assert.ok(result.issues.some((issue) => issue.field === "privacyAccepted"));
+  });
+
+  it("accepts dateOfBirth as an alias of birthDate", () => {
+    const { birthDate: _, ...rest } = validSignup;
+    const result = validateSignup({ ...rest, dateOfBirth: "1998-04-12" });
+    assert.equal(result.input?.birthDate, "1998-04-12");
+  });
+});

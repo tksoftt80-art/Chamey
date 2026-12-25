@@ -32,6 +32,7 @@ describe("GET /v1/config", () => {
         upload: { inAppMaxDurationMs: number; importMaxDurationMs: number; importMaxBytes: number };
         gifts: { confirmationThresholdCoins: number };
         featureFlags: { accounts: boolean; feed: boolean };
+        legal: { termsVersion: string; privacyVersion: string };
       };
       meta: { requestId: string };
     };
@@ -42,8 +43,10 @@ describe("GET /v1/config", () => {
     assert.equal(body.data.upload.importMaxDurationMs, 3600000);
     assert.equal(body.data.upload.importMaxBytes, 8589934592);
     assert.equal(body.data.gifts.confirmationThresholdCoins, 100);
-    assert.equal(body.data.featureFlags.accounts, false);
+    assert.equal(body.data.featureFlags.accounts, true);
     assert.equal(body.data.featureFlags.feed, false);
+    assert.equal(body.data.legal.termsVersion, "2026-12-01");
+    assert.equal(body.data.legal.privacyVersion, "2026-12-01");
     assert.equal(body.meta.requestId, "req-config-1");
   });
 
