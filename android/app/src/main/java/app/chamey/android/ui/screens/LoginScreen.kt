@@ -104,9 +104,9 @@ fun LoginScreen(
                                 if (email != null) onNeedVerify(email) else banner = mapAuthError(context, failure)
                             } else if (failure is ApiFailure.Http && failure.details.isNotEmpty()) {
                                 fieldErrors = AuthFieldErrors.fromDetails(failure.details)
-                                banner = failure.errorMessage
+                                banner = null
                             } else if (failure is ApiFailure.Http && failure.code == "UNAUTHENTICATED") {
-                                fieldErrors = mapOf("password" to "invalid")
+                                fieldErrors = emptyMap()
                                 banner = failure.errorMessage ?: context.getString(R.string.error_generic)
                             } else {
                                 banner = AuthFieldErrors.banner(context, failure) ?: mapAuthError(context, failure)

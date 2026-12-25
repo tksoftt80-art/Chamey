@@ -138,7 +138,10 @@
     <string name="sound_empty_videos">Niciun clip cu acest sunet.</string>
     <string name="error_name">Introdu prenumele și numele.</string>
     <string name="error_username">Username-ul trebuie să aibă 3–24 caractere: litere, cifre, punct sau underscore.</string>
-    <string name="error_email">Introdu un email valid.</string>
+    <string name="error_email">Introdu o adresă de email validă.</string>
+    <string name="error_email_required">Introdu adresa de email.</string>
+    <string name="error_unavailable">Serverul nu este disponibil. Încearcă din nou.</string>
+    <string name="error_email_not_verified">Verifică emailul înainte de autentificare.</string>
     <string name="error_password_mismatch">Parolele nu coincid.</string>
     <string name="error_country">Introdu un cod de țară din 2 litere.</string>
     <string name="error_age">Trebuie să ai cel puțin %1$d ani.</string>

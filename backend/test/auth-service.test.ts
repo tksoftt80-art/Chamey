@@ -189,6 +189,82 @@ describe("auth service", () => {
     assert.equal(ro.error.message, "Introdu o adresă de email validă.");
   });
 
+  it("does not blame the user email for a Cognito alias configuration error", () => {
+    const aliasError = Object.assign(
+      new Error("Username cannot be of email format, since user pool is configured for email alias."),
+      { name: "InvalidParameterException" },
+    );
+    const mapped = mapCognito(aliasError);
+    assert.equal(mapped.code, "INTERNAL");
+    assert.deepEqual(mapped.details, []);
+  });
+
+  it("passes the non-email username to Cognito for signup, verify, login, forgot and reset", async () => {
+    const seen: string[] = [];
+    const store = createMemoryStore();
+    const runtime = {
+      cognito: cognitoMock({
+        async signUp(input) {
+          seen.push(`signup:${input.username}`);
+          assert.equal(input.username.includes("@"), false);
+          assert.equal(input.email, "ana@example.com");
+          return { sub: "sub-ana", userConfirmed: false };
+        },
+        async confirmSignUp(username) {
+          seen.push(`confirm:${username}`);
+        },
+        async initiatePasswordAuth(username) {
+          seen.push(`login:${username}`);
+          return { accessToken: "access", idToken: "id", refreshToken: "refresh", expiresIn: 3600 };
+        },
+        async forgotPassword(username) {
+          seen.push(`forgot:${username}`);
+        },
+        async confirmForgotPassword(username) {
+          seen.push(`reset:${username}`);
+        },
+        async adminGlobalSignOut(username) {
+          seen.push(`signout:${username}`);
+        },
+      }),
+      store,
+    };
+    await signup(runtime, apiEventWithBody("/v1/auth/signup", signupBody));
+    await verifyEmail(runtime, apiEventWithBody("/v1/auth/verify-email", { email: "ana@example.com", code: "123456" }));
+    await login(runtime, apiEventWithBody("/v1/auth/login", { login: "ana@example.com", password: "ParolaLunga1" }));
+    await forgotPassword(runtime, apiEventWithBody("/v1/auth/forgot-password", { email: "ana@example.com" }));
+    await resetPassword(
+      runtime,
+      apiEventWithBody("/v1/auth/reset-password", {
+        email: "ana@example.com",
+        code: "123456",
+        newPassword: "ParolaNoua12",
+      }),
+    );
+    assert.deepEqual(seen, [
+      "signup:ana.pop",
+      "confirm:ana.pop",
+      "login:ana.pop",
+      "forgot:ana.pop",
+      "reset:ana.pop",
+      "signout:ana.pop",
+    ]);
+  });
+
+  it("returns CONFLICT when the email is already registered", async () => {
+    const store = createMemoryStore();
+    const runtime = { cognito: cognitoMock(), store };
+    await signup(runtime, apiEventWithBody("/v1/auth/signup", signupBody));
+    await assert.rejects(
+      () => signup(runtime, apiEventWithBody("/v1/auth/signup", { ...signupBody, username: "ana.two" })),
+      (error: unknown) =>
+        error instanceof AuthFailure &&
+        error.code === "CONFLICT" &&
+        error.messageKey === "email_taken" &&
+        error.details.some((detail) => detail.field === "email" && detail.issue === "taken"),
+    );
+  });
+
   it("logs in with username after verification and rejects a wrong password", async () => {
     const store = createMemoryStore();
     const runtime = {

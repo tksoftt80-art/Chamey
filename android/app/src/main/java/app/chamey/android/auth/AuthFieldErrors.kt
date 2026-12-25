@@ -26,7 +26,11 @@ object AuthFieldErrors {
         return when (field) {
             "firstName", "lastName" -> context.getString(R.string.error_name)
             "username" -> if (issue == "taken") context.getString(R.string.error_username_taken) else context.getString(R.string.error_username)
-            "email" -> if (issue == "taken") context.getString(R.string.error_email_taken) else context.getString(R.string.error_email)
+            "email" -> when (issue) {
+                "required" -> context.getString(R.string.error_email_required)
+                "taken" -> context.getString(R.string.error_email_taken)
+                else -> context.getString(R.string.error_email)
+            }
             "password", "newPassword" -> context.getString(R.string.signup_password_rules)
             "confirm" -> context.getString(R.string.error_password_mismatch)
             "country", "declaredCountry" -> context.getString(R.string.error_country)
@@ -43,9 +47,12 @@ object AuthFieldErrors {
         return when (error) {
             is ApiFailure.Offline -> context.getString(R.string.error_offline)
             is ApiFailure.Unconfigured -> context.getString(R.string.splash_unconfigured_title)
-            is ApiFailure.Http -> {
-                if (error.details.isNotEmpty()) null
-                else error.errorMessage?.takeIf { it.isNotBlank() } ?: context.getString(R.string.error_generic)
+            is ApiFailure.Http -> when {
+                error.details.isNotEmpty() -> null
+                error.code == "EMAIL_NOT_VERIFIED" -> context.getString(R.string.error_email_not_verified)
+                error.status >= 500 || error.code == "INTERNAL" || error.code == "UNAVAILABLE" ->
+                    context.getString(R.string.error_unavailable)
+                else -> error.errorMessage?.takeIf { it.isNotBlank() } ?: context.getString(R.string.error_generic)
             }
             else -> context.getString(R.string.error_generic)
         }

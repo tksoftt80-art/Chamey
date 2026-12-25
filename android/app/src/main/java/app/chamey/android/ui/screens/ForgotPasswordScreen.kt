@@ -56,21 +56,24 @@ fun ForgotPasswordScreen(
         ChameyButton(
             label = if (submitting) stringResource(R.string.auth_submitting) else stringResource(R.string.forgot_submit),
             onClick = {
-                if (!AuthValidators.isEmail(email)) {
-                    emailError = context.getString(R.string.error_email)
+                val issue = AuthValidators.emailIssue(email)
+                if (issue != null) {
+                    emailError = AuthFieldErrors.message(context, "email", issue)
                     return@ChameyButton
                 }
                 submitting = true
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
-                        runCatching { ChameyApi(localeTag = localeTag).forgotPassword(email.trim()) }
+                        runCatching { ChameyApi(localeTag = localeTag).forgotPassword(AuthValidators.normalizeEmail(email)) }
                     }
                     submitting = false
                     result.fold(
-                        onSuccess = { onCodeSent(email.trim()) },
+                        onSuccess = { onCodeSent(AuthValidators.normalizeEmail(email)) },
                         onFailure = { failure ->
                             if (failure is ApiFailure.Http && failure.details.any { it.first == "email" }) {
-                                emailError = context.getString(R.string.error_email)
+                                val issue = failure.details.first { it.first == "email" }.second
+                                emailError = AuthFieldErrors.message(context, "email", issue)
+                                banner = null
                             } else {
                                 banner = AuthFieldErrors.banner(context, failure) ?: mapAuthError(context, failure)
                             }

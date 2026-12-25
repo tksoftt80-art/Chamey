@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import app.chamey.android.R
+import app.chamey.android.auth.AuthFieldErrors
+import app.chamey.android.data.ApiFailure
 import app.chamey.android.data.ChameyApi
 import app.chamey.android.ui.components.ChameyButton
 import app.chamey.android.ui.components.ChameyButtonVariant
@@ -39,6 +41,7 @@ fun VerifyEmailScreen(
     var code by remember { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var codeError by remember { mutableStateOf<String?>(null) }
     var cooldown by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(cooldown) {
@@ -50,13 +53,24 @@ fun VerifyEmailScreen(
 
     AuthScaffold(title = stringResource(R.string.verify_title), onBack = onBack) {
         Text(stringResource(R.string.verify_body, maskEmail(email)), style = ChameyTypography.body, color = colors.textSecondary)
-        ChameyTextField(code, { code = it.filter(Char::isDigit).take(6) }, stringResource(R.string.verify_code), keyboardType = KeyboardType.Number)
+        ChameyTextField(
+            code,
+            {
+                code = it.filter(Char::isDigit).take(6)
+                codeError = null
+                error = null
+            },
+            stringResource(R.string.verify_code),
+            keyboardType = KeyboardType.Number,
+            error = codeError,
+        )
         if (error != null) Text(error!!, color = colors.actionDanger, style = ChameyTypography.callout)
         ChameyButton(
             label = if (submitting) stringResource(R.string.auth_submitting) else stringResource(R.string.verify_submit),
             onClick = {
                 if (code.length != 6) {
-                    error = context.getString(R.string.verify_code_invalid)
+                    codeError = context.getString(R.string.verify_code_invalid)
+                    error = null
                     return@ChameyButton
                 }
                 submitting = true
@@ -65,7 +79,17 @@ fun VerifyEmailScreen(
                         runCatching { ChameyApi(localeTag = localeTag).verifyEmail(email, code) }
                     }
                     submitting = false
-                    result.fold(onSuccess = { onVerified() }, onFailure = { error = mapAuthError(context, it) })
+                    result.fold(
+                        onSuccess = { onVerified() },
+                        onFailure = { failure ->
+                            if (failure is ApiFailure.Http && failure.details.any { it.first == "code" }) {
+                                codeError = AuthFieldErrors.message(context, "code", "invalid")
+                                error = null
+                            } else {
+                                error = AuthFieldErrors.banner(context, failure) ?: mapAuthError(context, failure)
+                            }
+                        },
+                    )
                 }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -80,7 +104,7 @@ fun VerifyEmailScreen(
                     }
                     result.fold(
                         onSuccess = { cooldown = 60 },
-                        onFailure = { error = mapAuthError(context, it) },
+                        onFailure = { error = AuthFieldErrors.banner(context, it) ?: mapAuthError(context, it) },
                     )
                 }
             },

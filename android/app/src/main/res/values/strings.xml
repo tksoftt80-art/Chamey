@@ -139,6 +139,9 @@
     <string name="error_name">Enter your first and last name.</string>
     <string name="error_username">Username must be 3–24 characters: letters, numbers, dots or underscores.</string>
     <string name="error_email">Enter a valid email.</string>
+    <string name="error_email_required">Enter your email address.</string>
+    <string name="error_unavailable">The server is unavailable. Try again.</string>
+    <string name="error_email_not_verified">Verify your email before signing in.</string>
     <string name="error_password_mismatch">Passwords do not match.</string>
     <string name="error_country">Enter a 2-letter country code.</string>
     <string name="error_age">You must be at least %1$d years old.</string>

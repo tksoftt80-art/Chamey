@@ -26,7 +26,7 @@ object SignupSteps {
             if (!AuthValidators.isName(firstName)) errors["firstName"] = "invalid"
             if (!AuthValidators.isName(lastName)) errors["lastName"] = "invalid"
             if (!AuthValidators.isUsername(username)) errors["username"] = "invalid"
-            if (!AuthValidators.isEmail(email)) errors["email"] = "invalid"
+            AuthValidators.emailIssue(email)?.let { errors["email"] = it }
         }
         if (step == 2) {
             val passwordIssues = AuthValidators.passwordIssues(password)

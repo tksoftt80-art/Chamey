@@ -106,7 +106,7 @@ fun ResetPasswordScreen(
                         onFailure = { failure ->
                             if (failure is ApiFailure.Http && failure.details.isNotEmpty()) {
                                 fieldErrors = AuthFieldErrors.fromDetails(failure.details)
-                                banner = failure.errorMessage
+                                banner = null
                             } else {
                                 banner = AuthFieldErrors.banner(context, failure) ?: mapAuthError(context, failure)
                             }

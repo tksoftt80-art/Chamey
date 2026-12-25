@@ -2,7 +2,6 @@ package app.chamey.android.ui.screens
 
 import android.app.DatePickerDialog
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.chamey.android.R
+import app.chamey.android.auth.AuthErrorPresentation
 import app.chamey.android.auth.AuthFieldErrors
 import app.chamey.android.auth.AuthValidators
 import app.chamey.android.auth.IsoCountries
@@ -181,7 +181,7 @@ fun SignupScreen(
                         runCatching {
                             ChameyApi(localeTag = localeTag).signup(
                                 JSONObject()
-                                    .put("email", email.trim())
+                                    .put("email", AuthValidators.normalizeEmail(email))
                                     .put("password", password)
                                     .put("firstName", firstName.trim())
                                     .put("lastName", lastName.trim())
@@ -200,15 +200,15 @@ fun SignupScreen(
                     }
                     submitting = false
                     result.fold(
-                        onSuccess = { onSignedUp(email.trim()) },
+                        onSuccess = { onSignedUp(AuthValidators.normalizeEmail(email)) },
                         onFailure = { failure ->
-                            if (failure is ApiFailure.Http && failure.details.isNotEmpty()) {
-                                fieldErrors = AuthFieldErrors.fromDetails(failure.details)
-                                val firstField = fieldErrors.keys.firstOrNull()
-                                if (firstField != null) step = SignupSteps.stepForField(firstField)
-                                banner = failure.errorMessage
+                            val presented = AuthErrorPresentation.fromFailure(failure)
+                            fieldErrors = presented.fieldErrors
+                            presented.jumpStep?.let { step = it }
+                            banner = if (presented.fieldErrors.isNotEmpty()) {
+                                null
                             } else {
-                                banner = AuthFieldErrors.banner(context, failure) ?: mapAuthError(context, failure)
+                                AuthFieldErrors.banner(context, failure) ?: mapAuthError(context, failure)
                             }
                         },
                     )

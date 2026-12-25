@@ -3,21 +3,56 @@ import { isStrongPassword, passwordIssues } from "./password.js";
 
 export type FieldIssue = { field: string; issue: string };
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_RE = /^[a-z0-9](?:[a-z0-9._]{1,22}[a-z0-9])$/;
 const NAME_RE = /^[\p{L}][\p{L}\s'.-]{0,49}$/u;
 const COUNTRY_RE = /^[A-Z]{2}$/;
 const CODE_RE = /^\d{6}$/;
+const EMAIL_EDGE_WHITESPACE = /^[\s\u00A0\u200B\uFEFF]+|[\s\u00A0\u200B\uFEFF]+$/g;
+const EMAIL_INNER_WHITESPACE = /[\s\u00A0\u200B\uFEFF]/;
+const LOCAL_PART_RE = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/;
+const DOMAIN_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const TLD_RE = /^(?:[a-z]{2,}|xn--[a-z0-9-]{2,})$/;
+
+export function stripEmailEdges(value: string): string {
+  return value.replace(EMAIL_EDGE_WHITESPACE, "").toLowerCase();
+}
+
+export function isValidEmail(email: string): boolean {
+  if (email.length < 5 || email.length > 254 || EMAIL_INNER_WHITESPACE.test(email)) {
+    return false;
+  }
+  const at = email.indexOf("@");
+  if (at <= 0 || at !== email.lastIndexOf("@") || at === email.length - 1) {
+    return false;
+  }
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  if (!LOCAL_PART_RE.test(local) || local.startsWith(".") || local.endsWith(".") || local.includes("..")) {
+    return false;
+  }
+  if (domain.startsWith(".") || domain.endsWith(".") || domain.includes("..") || !domain.includes(".")) {
+    return false;
+  }
+  const labels = domain.split(".");
+  if (labels.some((label) => !DOMAIN_LABEL_RE.test(label))) {
+    return false;
+  }
+  return TLD_RE.test(labels[labels.length - 1] ?? "");
+}
+
+export function emailIssue(value: unknown): "required" | "invalid" | null {
+  if (typeof value !== "string" || stripEmailEdges(value) === "") {
+    return "required";
+  }
+  return normalizeEmail(value) ? null : "invalid";
+}
 
 export function normalizeEmail(value: unknown): string | null {
   if (typeof value !== "string") {
     return null;
   }
-  const email = value.trim().toLowerCase();
-  if (email.length < 5 || email.length > 254 || !EMAIL_RE.test(email)) {
-    return null;
-  }
-  return email;
+  const email = stripEmailEdges(value);
+  return isValidEmail(email) ? email : null;
 }
 
 export function normalizeUsername(value: unknown): string | null {
@@ -90,8 +125,9 @@ export function validateSignup(body: Record<string, unknown>): {
 } {
   const issues: FieldIssue[] = [];
   const email = normalizeEmail(body.email);
-  if (!email) {
-    issues.push({ field: "email", issue: "invalid" });
+  const emailProblem = emailIssue(body.email);
+  if (emailProblem) {
+    issues.push({ field: "email", issue: emailProblem });
   }
 
   const password = typeof body.password === "string" ? body.password : "";
