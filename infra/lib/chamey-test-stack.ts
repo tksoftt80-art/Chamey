@@ -216,9 +216,8 @@ export class ChameyTestStack extends cdk.Stack {
       cloudWatchRole: true,
     });
 
-    const v1 = api.root.addResource("v1");
-    v1.addResource("health").addMethod("GET", new apigateway.LambdaIntegration(healthFn));
-    v1.addResource("config").addMethod("GET", new apigateway.LambdaIntegration(configFn));
+    api.root.addResource("health").addMethod("GET", new apigateway.LambdaIntegration(healthFn));
+    api.root.addResource("config").addMethod("GET", new apigateway.LambdaIntegration(configFn));
 
     new ssm.StringParameter(this, "ApiUrlParam", {
       parameterName: "/chamey/test/api-url",

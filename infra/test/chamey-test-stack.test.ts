@@ -26,9 +26,28 @@ describe("ChameyTestStack", () => {
   });
 
   it("exposes GET /v1/health and GET /v1/config", () => {
-    template.hasResourceProperties("AWS::ApiGateway::Resource", { PathPart: "v1" });
-    template.hasResourceProperties("AWS::ApiGateway::Resource", { PathPart: "health" });
-    template.hasResourceProperties("AWS::ApiGateway::Resource", { PathPart: "config" });
+    const restApis = template.findResources("AWS::ApiGateway::RestApi");
+    const apiLogicalIds = Object.keys(restApis);
+    assert.equal(apiLogicalIds.length, 1);
+    const apiLogicalId = apiLogicalIds[0];
+    assert.ok(apiLogicalId);
+
+    const resources = template.findResources("AWS::ApiGateway::Resource");
+    const pathParts = Object.values(resources).map(
+      (resource) => (resource.Properties as { PathPart?: string }).PathPart,
+    );
+    assert.equal(pathParts.includes("v1"), false);
+
+    for (const pathPart of ["health", "config"]) {
+      const match = Object.values(resources).find(
+        (resource) => (resource.Properties as { PathPart?: string }).PathPart === pathPart,
+      );
+      assert.ok(match, `missing API resource ${pathPart}`);
+      const parentId = (match.Properties as { ParentId?: { "Fn::GetAtt"?: string[] } }).ParentId;
+      assert.deepEqual(parentId, { "Fn::GetAtt": [apiLogicalId, "RootResourceId"] });
+    }
+
+    template.hasResourceProperties("AWS::ApiGateway::Stage", { StageName: "v1" });
   });
 
   it("configures monthly budget thresholds at 100, 300 and 500 USD", () => {
